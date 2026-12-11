@@ -1,9 +1,10 @@
 # citation-integrity 规格
 
-## 目的
-保证每条引用都能被核对，且不把"引用合法"误当成"结论正确"。
+## Purpose
 
-## 需求
+保证每条引用都能被核对：引用格式统一为 [doc#seq]，且必须属于本次检索的 top-k；同时明确"引用合法"不等于"结论已验证"。
+
+## Requirements
 
 ### Requirement: 引用格式
 系统 SHALL 只输出 `[doc_id#seq]` 形式，且该 id SHALL 属于本次检索的 top-k。

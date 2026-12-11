@@ -1,16 +1,42 @@
 # openspec 目录说明
 
-本目录按 OpenSpec 的约定手工维护（`specs/` 存基准规格，`changes/` 存变更提案与任务）。
+本目录由 **OpenSpec CLI 生成并校验**，不再手工维护空壳。
 
-## 为什么是手建的
-环境里没有 OpenSpec CLI：`openspec` 命令不存在，npm 上同名包是 `0.0.0` 占位（无 bin），`npx openspec` 报 "could not determine executable to run"。因此**没有执行 `openspec init`，也没有跑过 `openspec validate`**。
+## 环境与命令
 
-若后续装上真正的 CLI：
-1. 在仓库根执行 `openspec init --tools codebuddy --scope project`；
-2. 用生成的骨架替换本目录的空壳文件（保留 `specs/*/spec.md` 与 `changes/*` 的内容）；
-3. 跑 `openspec validate` 并修格式差异（主要是标题层级与 Scenario 写法）。
+| 项 | 值 |
+| --- | --- |
+| CLI 包名 | `@fission-ai/openspec`（不是 `openspec` / `@openspec/cli` / `openspec-cli`） |
+| 版本 | 2.3.0 |
+| 初始化 | `openspec init --tools codebuddy --scope project` |
+| 校验 | `openspec validate --all --strict` → **12 passed, 0 failed** |
+
+> 之前的空壳目录（手工维护版）已备份到 `/tmp/openspec-manual-backup-20261211-142821`，`specs/` 与 `changes/` 内容已迁入本目录。
 
 ## 目录约定
+
+- `config.yaml`：由 init 生成（`schema: spec-driven`），只在需要项目级规则时补充；
 - `project.md`：项目级约定（上游事实源、边界、生产序列）；
-- `specs/<capability>/spec.md`：该能力的"必须做什么"，不写实现；
-- `changes/<id>/{proposal,tasks,design}.md`：一次变更的范围、任务与实现取舍。
+- `specs/<capability>/spec.md`：基准规格，必须含 `## Purpose` 与 `## Requirements`，每条需求用 `### Requirement:` + `#### Scenario:`；
+- `changes/<id>/`：一次变更，`proposal.md` / `tasks.md` / `design.md`（可选）；
+- `changes/<id>/specs/<capability>/spec.md`：**delta**，用 `## ADDED Requirements` / `## MODIFIED Requirements` 等标题，每条需求至少一个 Scenario；
+- `changes/archive/`：归档区，未使用的变更不要放进去。
+
+## 当前规格与变更
+
+规格 8 份：`auth`、`ingestion`、`retrieval`、`answering`、`citation-integrity`、`ops`、`web-console`、`customer-portal`。
+
+变更 4 个：
+
+| 变更 | 状态 | delta 落在 |
+| --- | --- | --- |
+| `bootstrap-ragkb` | 骨架已落地 | `ops`（存活探针） |
+| `auth-foundation` | 待执行 | `auth`（登录、分级、发布下线） |
+| `citation-guard` | Python 已验，Java 待移植 | `citation-integrity`（拒答分支与指标） |
+| `auth-hardening` | 待执行 | `auth`（锁定、会话上限、MFA、审计只追加） |
+
+## 易错点（已踩过）
+
+1. 节标题必须是英文 `## Purpose` / `## Requirements`，写成「目的 / 需求」会直接校验失败；
+2. `Purpose` 少于约 50 字符会触发 WARNING，`--strict` 下按失败处理；
+3. change 必须有 delta（`specs/<capability>/spec.md` + `## ADDED Requirements`），否则报 "No deltas found"；纯工具类变更可在 `.openspec.yaml` 里写 `skip_specs: true`，但本项目选择"用 delta 说话"。
