@@ -19,7 +19,7 @@
 ## 4. 执行方式
 - [x] 4.1 HTTP 打真实 API：登录 + CSRF + SSE
 - [x] 4.2 顺序执行；单条失败不中断，原始结果落 `*.raw.json`
-- [ ] 4.3 CI 3–5 题冒烟脚本（当前 CI 仍只跑 `mvn verify`）
+- [x] 4.3 CI 3–5 题冒烟脚本：`HttpSmokeTest` 随机端口真实 HTTP（登录+CSRF+SSE、假上游、无百炼 key），`ci.yml` 独立步骤先跑，失败即阻断
 
 ## 5. 报告与阈值
 - [x] 5.1 `docs/eval/2026-12-11.md` 首份报告
@@ -32,10 +32,10 @@
 - [ ] 6.2 合成语料 12 篇且关键词密集，recall 偏乐观；需真实语料重跑
 
 ## 7. 阈值与稳定性（待补）
-- [ ] 7.1 独立 holdout 30–50 题，报告分布/AUC/重叠；0.177 只作实验值
+- [x] 7.1 独立 holdout 43 题（single 20 / cross 8 / no_answer 15），`eval/holdout.json`；只验证不调参，报告分布/AUC/重叠：AUC 1.000、无重叠、no_answer 14/15（hn08 漏拒，见 `docs/eval/2026-12-11-holdout.md`）；0.177 只作实验值
 - [x] 7.2 代码默认阈值降为 0.10（仅极低分早退），灰区交给标记与后置校验
-- [ ] 7.3 超时分层（连接 2s / 首字 8s / 总 60s）+ 重试 + 熔断 + half-open（代码已改，half-open 测试待补）
-- [ ] 7.4 正常/降级上游分组，报告 availability 与两组 TTFT
-- [ ] 7.5 至少 3 次运行取中位数后再判 TTFT
+- [x] 7.3 超时分层（连接 2s / 首字 8s / 总 60s）+ 重试 + 熔断 + half-open：`ChatModelBreakerTest` 覆盖正常/慢/失败与 open→试探→恢复/再 open
+- [x] 7.4 正常/降级上游分组，报告 availability 与两组 TTFT（`docs/eval/2026-12-11-run{1,2,3}.md`；本轮降级 0 题）
+- [x] 7.5 至少 3 次运行取中位数后再判 TTFT：`docs/eval/2026-12-11-0.10.md`，P95 中位数 2418ms
 - [ ] 7.6 流中断：已发 token 后失败必须发 unavailable 事件、标记未完成、禁用反馈、留审计
-- [ ] 7.7 CI FakeChatModel 覆盖拒答/超时/熔断/流中断
+- [x] 7.7 CI FakeChatModel 覆盖拒答/超时/熔断/流中断：`FakeChatModel` + `HttpSmokeTest`（5 题）+ `ChatModelBreakerTest`

@@ -40,6 +40,11 @@ jobs:
         run: |
           npm i -g @fission-ai/openspec@2.3.0
           openspec validate --all --strict
+      - name: http smoke (3–5 题, 假模型, 无百炼 key)
+        # 随机端口真实 HTTP：登录 + CSRF + SSE；假上游覆盖正常/拒答/超时/断流/熔断。
+        # 不需要 BAILIAN_API_KEY；任一断言失败即阻断。
+        working-directory: server
+        run: mvn -B -q -Dtest=HttpSmokeTest test
       - name: build & test
         working-directory: server
         run: mvn -B -q verify

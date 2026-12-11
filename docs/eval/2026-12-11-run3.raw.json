@@ -1,0 +1,2288 @@
+{
+  "startedAt": "2026-12-11T17:16:55+0800",
+  "finishedAt": "2026-12-11T17:18:37+0800",
+  "baseUrl": "http://127.0.0.1:8080",
+  "db": "ragkb_eval",
+  "questionsFile": "/Users/xuyupeng/Software/codebuddyRGA/eval/questions.json",
+  "rows": [
+    {
+      "id": "s01",
+      "type": "single",
+      "question": "全量备份每天几点执行？",
+      "gold": [
+        "syn-01"
+      ],
+      "candidates": [
+        "syn-01",
+        "syn-04",
+        "syn-02",
+        "syn-05",
+        "syn-10",
+        "syn-12",
+        "syn-09",
+        "syn-08",
+        "syn-06",
+        "syn-11",
+        "syn-03",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-01",
+        "syn-05",
+        "syn-04"
+      ],
+      "citations": [
+        "syn-01"
+      ],
+      "topScore": 0.8198140120760963,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 937,
+        "degraded": false,
+        "retrievalMs": 211,
+        "rerankMs": 213,
+        "totalMs": 1672
+      },
+      "wallMs": 1680,
+      "answer": "全量备份每天 02:00 执行一次，保留 30 天 [syn-01#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s02",
+      "type": "single",
+      "question": "全量备份保留多少天？",
+      "gold": [
+        "syn-01"
+      ],
+      "candidates": [
+        "syn-01",
+        "syn-08",
+        "syn-10",
+        "syn-09",
+        "syn-06",
+        "syn-02",
+        "syn-04",
+        "syn-05",
+        "syn-11",
+        "syn-12",
+        "syn-07",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-01",
+        "syn-08"
+      ],
+      "citations": [
+        "syn-01"
+      ],
+      "topScore": 0.7157744118607574,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 5129,
+        "degraded": false,
+        "retrievalMs": 205,
+        "rerankMs": 287,
+        "totalMs": 5809
+      },
+      "wallMs": 5818,
+      "answer": "全量备份保留 30 天 [syn-01#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s03",
+      "type": "single",
+      "question": "增量备份保留多久？",
+      "gold": [
+        "syn-01"
+      ],
+      "candidates": [
+        "syn-01",
+        "syn-04",
+        "syn-08",
+        "syn-10",
+        "syn-05",
+        "syn-02",
+        "syn-12",
+        "syn-09",
+        "syn-06",
+        "syn-11",
+        "syn-07",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-01",
+        "syn-08"
+      ],
+      "citations": [
+        "syn-01"
+      ],
+      "topScore": 0.6345659876529568,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1338,
+        "degraded": false,
+        "retrievalMs": 290,
+        "rerankMs": 114,
+        "totalMs": 1924
+      },
+      "wallMs": 1933,
+      "answer": "增量备份保留 72 小时。[syn-01#0]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s04",
+      "type": "single",
+      "question": "备份文件使用什么加密算法？",
+      "gold": [
+        "syn-01"
+      ],
+      "candidates": [
+        "syn-01",
+        "syn-08",
+        "syn-11",
+        "syn-12",
+        "syn-10",
+        "syn-04",
+        "syn-02",
+        "syn-05",
+        "syn-06",
+        "syn-09",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-01",
+        "syn-11"
+      ],
+      "citations": [
+        "syn-01"
+      ],
+      "topScore": 0.4904260022525392,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1094,
+        "degraded": false,
+        "retrievalMs": 145,
+        "rerankMs": 104,
+        "totalMs": 1577
+      },
+      "wallMs": 1586,
+      "answer": "备份文件使用 AES-256 加密，密钥由密钥管理服务托管，运维人员不可导出明文密钥 [syn-01#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s05",
+      "type": "single",
+      "question": "恢复演练多久进行一次？",
+      "gold": [
+        "syn-02"
+      ],
+      "candidates": [
+        "syn-02",
+        "syn-10",
+        "syn-05",
+        "syn-09",
+        "syn-08",
+        "syn-04",
+        "syn-01",
+        "syn-12",
+        "syn-06",
+        "syn-03",
+        "syn-11"
+      ],
+      "reranked": [
+        "syn-02",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-02",
+        "syn-10"
+      ],
+      "topScore": 0.8528738993220495,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 966,
+        "degraded": false,
+        "retrievalMs": 121,
+        "rerankMs": 118,
+        "totalMs": 2984
+      },
+      "wallMs": 2993,
+      "answer": "根据资料，恢复演练的频率存在两种说法：\n\n一是平台每季度进行一次恢复演练，最近一次在 2026 年 10 月 12 日完成 [syn-02#0]。\n\n二是每年进行两次切换演练，最近一次在 2026 年 11 月 5 日 [syn-10#0]。\n\n这两条记录分别对应“恢复演练”和“切换演练”，频率与最近演练日期均不一致。若问题特指“恢复演练”，则答案为每季度一次 [syn-02#0]；但资料未说明二者是否为同一类演练或是否存在口径差异，这一点缺少明确说明。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s06",
+      "type": "single",
+      "question": "最近一次恢复演练是哪一天？",
+      "gold": [
+        "syn-02"
+      ],
+      "candidates": [
+        "syn-02",
+        "syn-10",
+        "syn-04",
+        "syn-09",
+        "syn-08",
+        "syn-01",
+        "syn-06",
+        "syn-03",
+        "syn-05",
+        "syn-12",
+        "syn-11",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-02",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-02",
+        "syn-10"
+      ],
+      "topScore": 0.8877344485975406,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1103,
+        "degraded": false,
+        "retrievalMs": 150,
+        "rerankMs": 117,
+        "totalMs": 2692
+      },
+      "wallMs": 2701,
+      "answer": "最近一次恢复演练在 2026 年 10 月 12 日完成 [syn-02#0]。该次演练目标 RTO 为 45 分钟，实际恢复耗时 38 分钟；目标 RPO 为 10 分钟，实际数据缺口为 4 分钟，均达标 [syn-02#0]。\n\n需要区分的是，另一份资料提到的 2026 年 11 月 5 日是同城双活架构下的切换演练（每年两次），与每季度一次的恢复演练不是同一类演练 [syn-10#0][syn-02#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s07",
+      "type": "single",
+      "question": "恢复演练的目标 RTO 和实际耗时分别是多少？",
+      "gold": [
+        "syn-02"
+      ],
+      "candidates": [
+        "syn-02",
+        "syn-10",
+        "syn-05",
+        "syn-09",
+        "syn-08",
+        "syn-01",
+        "syn-04",
+        "syn-12",
+        "syn-11",
+        "syn-06",
+        "syn-07",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-02",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-02",
+        "syn-10"
+      ],
+      "topScore": 0.8407225223448335,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1236,
+        "degraded": false,
+        "retrievalMs": 166,
+        "rerankMs": 137,
+        "totalMs": 2800
+      },
+      "wallMs": 2809,
+      "answer": "根据资料，恢复演练的目标 RTO 为 45 分钟，实际恢复耗时为 38 分钟 [syn-02#0]。\n\n补充说明：该次演练于 2026 年 10 月 12 日完成，平台每季度进行一次恢复演练；目标 RPO 为 10 分钟，实际数据缺口为 4 分钟 [syn-02#0]。\n\n另需注意区分：同城双活部署的灾备目标 RTO 为 30 分钟、RPO 为 5 分钟，每年两次切换演练，最近一次在 2026 年 11 月 5 日，这属于另一套指标，不是本次恢复演练的目标值 [syn-10#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s08",
+      "type": "single",
+      "question": "演练复盘报告需要在几个工作日内提交？",
+      "gold": [
+        "syn-02"
+      ],
+      "candidates": [
+        "syn-02",
+        "syn-05",
+        "syn-10",
+        "syn-08",
+        "syn-09",
+        "syn-03",
+        "syn-12",
+        "syn-06",
+        "syn-01",
+        "syn-04",
+        "syn-07",
+        "syn-11"
+      ],
+      "reranked": [
+        "syn-02",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-02"
+      ],
+      "topScore": 0.8730352757470431,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 705,
+        "degraded": false,
+        "retrievalMs": 188,
+        "rerankMs": 116,
+        "totalMs": 1244
+      },
+      "wallMs": 1256,
+      "answer": "演练复盘报告需要在演练结束后 3 个工作日内提交 [syn-02#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s09",
+      "type": "single",
+      "question": "P1 告警要求多久响应？",
+      "gold": [
+        "syn-03"
+      ],
+      "candidates": [
+        "syn-03",
+        "syn-05",
+        "syn-09",
+        "syn-02",
+        "syn-10",
+        "syn-01",
+        "syn-11",
+        "syn-12",
+        "syn-07",
+        "syn-04",
+        "syn-06",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-03",
+        "syn-01",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-03"
+      ],
+      "topScore": 0.9282386089483177,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 880,
+        "degraded": false,
+        "retrievalMs": 150,
+        "rerankMs": 127,
+        "totalMs": 1408
+      },
+      "wallMs": 1426,
+      "answer": "P1 告警要求 5 分钟内响应。[syn-03#0]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s10",
+      "type": "single",
+      "question": "P2 和 P3 告警的响应时限分别是多少？",
+      "gold": [
+        "syn-03"
+      ],
+      "candidates": [
+        "syn-03",
+        "syn-09",
+        "syn-02",
+        "syn-10",
+        "syn-05",
+        "syn-01",
+        "syn-12",
+        "syn-11",
+        "syn-04",
+        "syn-07",
+        "syn-06",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-03",
+        "syn-01",
+        "syn-09"
+      ],
+      "citations": [
+        "syn-03"
+      ],
+      "topScore": 0.8835227493780483,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 879,
+        "degraded": false,
+        "retrievalMs": 164,
+        "rerankMs": 126,
+        "totalMs": 1456
+      },
+      "wallMs": 1469,
+      "answer": "P2 告警要求 15 分钟内响应，P3 告警要求 1 小时内响应 [syn-03#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s11",
+      "type": "single",
+      "question": "一线和二线值班电话分别是多少？",
+      "gold": [
+        "syn-03"
+      ],
+      "candidates": [
+        "syn-03",
+        "syn-09",
+        "syn-10",
+        "syn-01",
+        "syn-02",
+        "syn-06",
+        "syn-05",
+        "syn-04",
+        "syn-12",
+        "syn-11",
+        "syn-07",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-03",
+        "syn-04"
+      ],
+      "citations": [
+        "syn-03"
+      ],
+      "topScore": 0.9249239850694405,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1028,
+        "degraded": false,
+        "retrievalMs": 152,
+        "rerankMs": 135,
+        "totalMs": 1521
+      },
+      "wallMs": 1530,
+      "answer": "一线值班电话是 6100，二线值班电话是 6200 [syn-03#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s12",
+      "type": "single",
+      "question": "重大故障多久内必须升级到技术负责人？",
+      "gold": [
+        "syn-03"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-10",
+        "syn-12",
+        "syn-03",
+        "syn-09",
+        "syn-02",
+        "syn-04",
+        "syn-11",
+        "syn-01",
+        "syn-06",
+        "syn-07",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-03",
+        "syn-05",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-03"
+      ],
+      "topScore": 0.5559506384641584,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1216,
+        "degraded": false,
+        "retrievalMs": 143,
+        "rerankMs": 130,
+        "totalMs": 1699
+      },
+      "wallMs": 1709,
+      "answer": "重大故障必须在 30 分钟内升级到技术负责人 [syn-03#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s13",
+      "type": "single",
+      "question": "标准节点的规格是什么？",
+      "gold": [
+        "syn-04"
+      ],
+      "candidates": [
+        "syn-04",
+        "syn-02",
+        "syn-09",
+        "syn-12",
+        "syn-05",
+        "syn-11",
+        "syn-10",
+        "syn-01",
+        "syn-03",
+        "syn-08",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-04",
+        "syn-03",
+        "syn-08"
+      ],
+      "citations": [
+        "syn-04"
+      ],
+      "topScore": 0.8961168769975477,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 883,
+        "degraded": false,
+        "retrievalMs": 170,
+        "rerankMs": 111,
+        "totalMs": 1516
+      },
+      "wallMs": 1526,
+      "answer": "标准节点规格为 4C8G，单节点承载上限按 50 并发、8000 份文档压测得出 [syn-04#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s14",
+      "type": "single",
+      "question": "容量压测的并发和文档数口径是多少？",
+      "gold": [
+        "syn-04"
+      ],
+      "candidates": [
+        "syn-04",
+        "syn-09",
+        "syn-02",
+        "syn-11",
+        "syn-12",
+        "syn-07",
+        "syn-05",
+        "syn-08",
+        "syn-10",
+        "syn-01",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-04",
+        "syn-01",
+        "syn-06"
+      ],
+      "citations": [
+        "syn-04"
+      ],
+      "topScore": 0.1789328590912843,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1283,
+        "degraded": false,
+        "retrievalMs": 118,
+        "rerankMs": 157,
+        "totalMs": 2248
+      },
+      "wallMs": 2258,
+      "answer": "容量压测的口径是：标准节点规格为 4C8G，单节点承载上限按 50 并发、8000 份文档压测得出 [syn-04#0]。\n\n补充相关的扩容触发条件：当平均 CPU 连续 20 分钟高于 75% 时，先扩容检索副本，再评估升级数据库规格 [syn-04#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s15",
+      "type": "single",
+      "question": "什么条件下需要扩容？",
+      "gold": [
+        "syn-04"
+      ],
+      "candidates": [
+        "syn-04",
+        "syn-12",
+        "syn-07",
+        "syn-09",
+        "syn-02",
+        "syn-01",
+        "syn-10",
+        "syn-11",
+        "syn-05",
+        "syn-06",
+        "syn-03",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-04",
+        "syn-11"
+      ],
+      "citations": [
+        "syn-04",
+        "syn-04"
+      ],
+      "topScore": 0.183646532427927,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1136,
+        "degraded": false,
+        "retrievalMs": 143,
+        "rerankMs": 134,
+        "totalMs": 2447
+      },
+      "wallMs": 2458,
+      "answer": "根据资料，扩容的触发条件是：平均 CPU 连续 20 分钟高于 75%。此时应先扩容检索副本，再评估是否需要升级数据库规格 [syn-04#0]。\n\n补充说明两点相关约束：单节点承载上限是按标准规格 4C8G、50 并发、8000 份文档压测得出的，可作为容量参考基线 [syn-04#0]；扩容操作需要提前一天在变更系统登记，并通知值班同学 [syn-04#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s16",
+      "type": "single",
+      "question": "向量索引重建安排在什么时间窗口？",
+      "gold": [
+        "syn-04"
+      ],
+      "candidates": [
+        "syn-04",
+        "syn-12",
+        "syn-05",
+        "syn-02",
+        "syn-09",
+        "syn-10",
+        "syn-01",
+        "syn-11",
+        "syn-08",
+        "syn-06",
+        "syn-03",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-04",
+        "syn-12",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-04"
+      ],
+      "topScore": 0.936762465462709,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1021,
+        "degraded": false,
+        "retrievalMs": 151,
+        "rerankMs": 268,
+        "totalMs": 1845
+      },
+      "wallMs": 1856,
+      "answer": "向量索引重建安排在每周日 01:00 到 04:00 的维护窗口。[syn-04#1]\n\n另外，扩容操作需要提前一天在变更系统登记，并通知值班同学。[syn-04#1]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s17",
+      "type": "single",
+      "question": "常规发布窗口是每周哪几天？",
+      "gold": [
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-12",
+        "syn-04",
+        "syn-09",
+        "syn-02",
+        "syn-11",
+        "syn-10",
+        "syn-06",
+        "syn-08",
+        "syn-01",
+        "syn-03",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-05",
+        "syn-12",
+        "syn-04"
+      ],
+      "citations": [
+        "syn-05"
+      ],
+      "topScore": 0.9201253715861468,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1206,
+        "degraded": false,
+        "retrievalMs": 148,
+        "rerankMs": 109,
+        "totalMs": 1796
+      },
+      "wallMs": 1805,
+      "answer": "常规发布窗口为每周二和每周四的 14:00 到 16:00，发布前必须关联变更单。[syn-05#0]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s18",
+      "type": "single",
+      "question": "发布的灰度策略是什么？",
+      "gold": [
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-11",
+        "syn-12",
+        "syn-10",
+        "syn-07",
+        "syn-09",
+        "syn-01",
+        "syn-06",
+        "syn-02",
+        "syn-04",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-05",
+        "syn-06"
+      ],
+      "citations": [
+        "syn-05",
+        "syn-05"
+      ],
+      "topScore": 0.8258063471929394,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1344,
+        "degraded": false,
+        "retrievalMs": 172,
+        "rerankMs": 102,
+        "totalMs": 2656
+      },
+      "wallMs": 2665,
+      "answer": "发布的灰度策略分三个阶段：先以 10% 流量观察 10 分钟，再以 50% 流量观察 10 分钟，最后全量发布 [syn-05#0]。\n\n补充相关要求：常规发布窗口为每周二、周四 14:00 到 16:00，发布前必须关联变更单 [syn-05#0]；发现异常时要求在 5 分钟内回滚到上一个稳定版本，发布窗口之外禁止发布，紧急修复需要技术负责人审批并在事后补变更单 [syn-05#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s19",
+      "type": "single",
+      "question": "发现异常后要求多久内回滚？",
+      "gold": [
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-10",
+        "syn-12",
+        "syn-02",
+        "syn-09",
+        "syn-01",
+        "syn-11",
+        "syn-08",
+        "syn-06",
+        "syn-04",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-05",
+        "syn-12",
+        "syn-03"
+      ],
+      "citations": [
+        "syn-05"
+      ],
+      "topScore": 0.9453509382700643,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1750,
+        "degraded": false,
+        "retrievalMs": 550,
+        "rerankMs": 118,
+        "totalMs": 2832
+      },
+      "wallMs": 2840,
+      "answer": "发现异常时要求在 5 分钟内回滚到上一个稳定版本 [syn-05#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s20",
+      "type": "single",
+      "question": "窗口外紧急修复需要谁审批？",
+      "gold": [
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-08",
+        "syn-12",
+        "syn-03",
+        "syn-10",
+        "syn-02",
+        "syn-11",
+        "syn-09",
+        "syn-04",
+        "syn-06",
+        "syn-01",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-05",
+        "syn-04",
+        "syn-09"
+      ],
+      "citations": [
+        "syn-05"
+      ],
+      "topScore": 0.5791168010379283,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1356,
+        "degraded": false,
+        "retrievalMs": 144,
+        "rerankMs": 127,
+        "totalMs": 1841
+      },
+      "wallMs": 1852,
+      "answer": "根据资料，发布窗口之外禁止发布，紧急修复需要技术负责人审批，并在事后补变更单 [syn-05#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s21",
+      "type": "single",
+      "question": "外部客户可以查看哪些资料？",
+      "gold": [
+        "syn-06"
+      ],
+      "candidates": [
+        "syn-06",
+        "syn-08",
+        "syn-09",
+        "syn-11",
+        "syn-01",
+        "syn-02",
+        "syn-12",
+        "syn-03",
+        "syn-05",
+        "syn-10",
+        "syn-07",
+        "syn-04"
+      ],
+      "reranked": [
+        "syn-06",
+        "syn-09",
+        "syn-08"
+      ],
+      "citations": [
+        "syn-06"
+      ],
+      "topScore": 0.7349708911191131,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1275,
+        "degraded": false,
+        "retrievalMs": 157,
+        "rerankMs": 103,
+        "totalMs": 1695
+      },
+      "wallMs": 1705,
+      "answer": "外部客户只能查看已发布且标记为 external 的资料 [syn-06#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s22",
+      "type": "single",
+      "question": "员工离职后账号什么时候停用？",
+      "gold": [
+        "syn-06"
+      ],
+      "candidates": [
+        "syn-06",
+        "syn-08",
+        "syn-09",
+        "syn-12",
+        "syn-11",
+        "syn-07",
+        "syn-10",
+        "syn-02",
+        "syn-01",
+        "syn-03",
+        "syn-05",
+        "syn-04"
+      ],
+      "reranked": [
+        "syn-06",
+        "syn-09",
+        "syn-01"
+      ],
+      "citations": [
+        "syn-06"
+      ],
+      "topScore": 0.9170754545771808,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1172,
+        "degraded": false,
+        "retrievalMs": 151,
+        "rerankMs": 120,
+        "totalMs": 1779
+      },
+      "wallMs": 1790,
+      "answer": "根据资料，员工离职时由 HR 系统在最后工作日 18:00 自动停用账号，停用后会话立即失效 [syn-06#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s23",
+      "type": "single",
+      "question": "客户账号连续多久未登录会被标记为待回收？",
+      "gold": [
+        "syn-06"
+      ],
+      "candidates": [
+        "syn-06",
+        "syn-08",
+        "syn-09",
+        "syn-12",
+        "syn-11",
+        "syn-10",
+        "syn-07",
+        "syn-02",
+        "syn-01",
+        "syn-05",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-06",
+        "syn-09"
+      ],
+      "citations": [
+        "syn-06"
+      ],
+      "topScore": 0.8523405777973442,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1152,
+        "degraded": false,
+        "retrievalMs": 134,
+        "rerankMs": 108,
+        "totalMs": 1570
+      },
+      "wallMs": 1582,
+      "answer": "连续 90 天未登录的客户账号会被标记为待回收 [syn-06#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s24",
+      "type": "single",
+      "question": "嵌入模型每千 token 收费多少？",
+      "gold": [
+        "syn-07"
+      ],
+      "candidates": [
+        "syn-07",
+        "syn-11",
+        "syn-04",
+        "syn-09",
+        "syn-01",
+        "syn-06",
+        "syn-02",
+        "syn-12",
+        "syn-10",
+        "syn-08",
+        "syn-05"
+      ],
+      "reranked": [
+        "syn-07",
+        "syn-11"
+      ],
+      "citations": [
+        "syn-07"
+      ],
+      "topScore": 0.9447245562528376,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1009,
+        "degraded": false,
+        "retrievalMs": 138,
+        "rerankMs": 114,
+        "totalMs": 1557
+      },
+      "wallMs": 1570,
+      "answer": "嵌入模型每千 token 收费 0.0005 元 [syn-07#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s25",
+      "type": "single",
+      "question": "生成模型每千 token 收费多少？",
+      "gold": [
+        "syn-07"
+      ],
+      "candidates": [
+        "syn-07",
+        "syn-11",
+        "syn-04",
+        "syn-09",
+        "syn-06",
+        "syn-10",
+        "syn-01",
+        "syn-02",
+        "syn-12",
+        "syn-05",
+        "syn-08",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-07",
+        "syn-11",
+        "syn-09"
+      ],
+      "citations": [
+        "syn-07"
+      ],
+      "topScore": 0.8716347127819606,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1159,
+        "degraded": false,
+        "retrievalMs": 153,
+        "rerankMs": 98,
+        "totalMs": 1587
+      },
+      "wallMs": 1598,
+      "answer": "生成模型每千 token 收费 0.002 元。[syn-07#0]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s26",
+      "type": "single",
+      "question": "本月费用达到预算多少比例时会发送预警？",
+      "gold": [
+        "syn-07"
+      ],
+      "candidates": [
+        "syn-07",
+        "syn-06",
+        "syn-09",
+        "syn-11",
+        "syn-03",
+        "syn-01",
+        "syn-08",
+        "syn-02",
+        "syn-10",
+        "syn-05",
+        "syn-12",
+        "syn-04"
+      ],
+      "reranked": [
+        "syn-07",
+        "syn-09"
+      ],
+      "citations": [
+        "syn-07"
+      ],
+      "topScore": 0.918001945625214,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 712,
+        "degraded": false,
+        "retrievalMs": 142,
+        "rerankMs": 112,
+        "totalMs": 1313
+      },
+      "wallMs": 1322,
+      "answer": "本月费用达到预算的 80% 时会发送预警。[syn-07#1]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s27",
+      "type": "single",
+      "question": "审计数据保留多长时间？",
+      "gold": [
+        "syn-08"
+      ],
+      "candidates": [
+        "syn-08",
+        "syn-01",
+        "syn-06",
+        "syn-09",
+        "syn-02",
+        "syn-10",
+        "syn-05",
+        "syn-11",
+        "syn-04",
+        "syn-07",
+        "syn-12"
+      ],
+      "reranked": [
+        "syn-08",
+        "syn-01"
+      ],
+      "citations": [
+        "syn-08"
+      ],
+      "topScore": 0.9346972430793111,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1027,
+        "degraded": false,
+        "retrievalMs": 155,
+        "rerankMs": 136,
+        "totalMs": 1457
+      },
+      "wallMs": 1466,
+      "answer": "审计数据保留 12 个月，到期后由保留期任务清理 [syn-08#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s28",
+      "type": "single",
+      "question": "审计导出需要什么审批？",
+      "gold": [
+        "syn-08"
+      ],
+      "candidates": [
+        "syn-08",
+        "syn-12",
+        "syn-02",
+        "syn-06",
+        "syn-11",
+        "syn-07",
+        "syn-05",
+        "syn-10",
+        "syn-01",
+        "syn-04",
+        "syn-09",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-08",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-08"
+      ],
+      "topScore": 0.9596453633542601,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1156,
+        "degraded": false,
+        "retrievalMs": 165,
+        "rerankMs": 132,
+        "totalMs": 1596
+      },
+      "wallMs": 1604,
+      "answer": "审计导出需要双人审批，同时导出文件带水印并记录导出人 [syn-08#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s29",
+      "type": "single",
+      "question": "对外内容浏览的可用率是多少？",
+      "gold": [
+        "syn-09"
+      ],
+      "candidates": [
+        "syn-09",
+        "syn-06",
+        "syn-07",
+        "syn-11",
+        "syn-02",
+        "syn-04",
+        "syn-08",
+        "syn-10",
+        "syn-05",
+        "syn-03",
+        "syn-12",
+        "syn-01"
+      ],
+      "reranked": [
+        "syn-09",
+        "syn-06"
+      ],
+      "citations": [
+        "syn-09",
+        "syn-09"
+      ],
+      "topScore": 0.5804134260170082,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 831,
+        "degraded": false,
+        "retrievalMs": 168,
+        "rerankMs": 136,
+        "totalMs": 2130
+      },
+      "wallMs": 2144,
+      "answer": "对外内容浏览的可用率为 99.9%。[syn-09#0]\n\n统计窗口为自然月，不可用时间按分钟累计。[syn-09#0]\n\n另外，因计划内维护造成的不可用不计入统计，但维护必须提前 3 个工作日公告，且单次不超过 2 小时。[syn-09#1]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s30",
+      "type": "single",
+      "question": "计划内维护需要提前多久公告？",
+      "gold": [
+        "syn-09"
+      ],
+      "candidates": [
+        "syn-09",
+        "syn-05",
+        "syn-04",
+        "syn-12",
+        "syn-03",
+        "syn-02",
+        "syn-10",
+        "syn-01",
+        "syn-11",
+        "syn-08",
+        "syn-07",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-09",
+        "syn-04",
+        "syn-12"
+      ],
+      "citations": [
+        "syn-09"
+      ],
+      "topScore": 0.8653978508301998,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1224,
+        "degraded": false,
+        "retrievalMs": 130,
+        "rerankMs": 110,
+        "totalMs": 1892
+      },
+      "wallMs": 1903,
+      "answer": "计划内维护必须提前 3 个工作日公告，且单次不超过 2 小时；满足这些条件的不可用不计入统计 [syn-09#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s31",
+      "type": "single",
+      "question": "灾备的 RTO 和 RPO 分别是多少？",
+      "gold": [
+        "syn-10"
+      ],
+      "candidates": [
+        "syn-10",
+        "syn-02",
+        "syn-01",
+        "syn-09",
+        "syn-05",
+        "syn-08",
+        "syn-04",
+        "syn-06",
+        "syn-03",
+        "syn-11",
+        "syn-12",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-10",
+        "syn-02",
+        "syn-01"
+      ],
+      "citations": [
+        "syn-10",
+        "syn-02"
+      ],
+      "topScore": 0.5145124887005352,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1117,
+        "degraded": false,
+        "retrievalMs": 170,
+        "rerankMs": 123,
+        "totalMs": 3964
+      },
+      "wallMs": 3975,
+      "answer": "资料中关于灾备 RTO 和 RPO 存在两组不同的数值，需要区分说明：\n\n一、灾备目标值（来自同城双活部署的灾备设计）\nRTO 为 30 分钟，RPO 为 5 分钟。[syn-10#0]\n\n二、恢复演练的目标值与实际表现\n演练目标 RTO 为 45 分钟，实际恢复耗时 38 分钟；演练目标 RPO 为 10 分钟，实际数据缺口为 4 分钟。最近一次演练在 2026 年 10 月 12 日完成。[syn-02#0]\n\n需要说明的是，两份资料给出的目标值不一致（灾备设计为 RTO 30 分钟 / RPO 5 分钟，而演练目标为 RTO 45 分钟 / RPO 10 分钟），且演练频率描述也不同（灾备资料称每年两次切换演练，另一份称每季度一次恢复演练）。资料未说明这两组数值之间的关系或哪一组为当前生效口径，因此无法确定唯一的权威答案，建议以明确的灾备设计文档为准进行核实。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s32",
+      "type": "single",
+      "question": "每年进行几次灾备切换演练？",
+      "gold": [
+        "syn-10"
+      ],
+      "candidates": [
+        "syn-10",
+        "syn-02",
+        "syn-01",
+        "syn-05",
+        "syn-09",
+        "syn-03",
+        "syn-12",
+        "syn-08",
+        "syn-04",
+        "syn-11",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-10",
+        "syn-02"
+      ],
+      "citations": [
+        "syn-10",
+        "syn-02"
+      ],
+      "topScore": 0.7609782725171164,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 956,
+        "degraded": false,
+        "retrievalMs": 133,
+        "rerankMs": 109,
+        "totalMs": 2630
+      },
+      "wallMs": 2639,
+      "answer": "根据资料，平台每年进行两次灾备切换演练 [syn-10#0]。\n\n需要说明的是，另一份资料提到平台每季度进行一次恢复演练（即每年四次）[syn-02#0]，这与\"每年两次切换演练\"的表述存在差异。两份资料分别描述的是\"切换演练\"和\"恢复演练\"，可能属于不同类型的演练，但现有资料未明确说明二者的关系，无法确认是否存在口径不一致的问题。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s33",
+      "type": "single",
+      "question": "API Key 必须多久轮换一次？",
+      "gold": [
+        "syn-11"
+      ],
+      "candidates": [
+        "syn-11",
+        "syn-09",
+        "syn-05",
+        "syn-01",
+        "syn-06",
+        "syn-12",
+        "syn-08",
+        "syn-10",
+        "syn-04",
+        "syn-02",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-11",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-11",
+        "syn-11"
+      ],
+      "topScore": 0.8980237089445697,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 670,
+        "degraded": false,
+        "retrievalMs": 119,
+        "rerankMs": 420,
+        "totalMs": 2629
+      },
+      "wallMs": 2638,
+      "answer": "API Key 每 90 天必须轮换一次 [syn-11#0]。\n\n补充相关规定：单个 Key 的默认限流为每秒 20 次请求，超限返回 429，建议调用方采用指数退避重试 [syn-11#0]；生产环境需配置 IP 白名单，未在白名单内的来源一律拒绝，若发生 Key 泄露，需在 30 分钟内吊销并重新签发 [syn-11#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s34",
+      "type": "single",
+      "question": "单个 API Key 的默认限流是多少？",
+      "gold": [
+        "syn-11"
+      ],
+      "candidates": [
+        "syn-11",
+        "syn-07",
+        "syn-04",
+        "syn-09",
+        "syn-05",
+        "syn-06",
+        "syn-01",
+        "syn-10",
+        "syn-02",
+        "syn-12",
+        "syn-08"
+      ],
+      "reranked": [
+        "syn-11",
+        "syn-04"
+      ],
+      "citations": [
+        "syn-11"
+      ],
+      "topScore": 0.8968836209514509,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 943,
+        "degraded": false,
+        "retrievalMs": 123,
+        "rerankMs": 123,
+        "totalMs": 1446
+      },
+      "wallMs": 1453,
+      "answer": "单个 API Key 的默认限流为每秒 20 次请求，超限会返回 429，并建议调用方采用指数退避重试。[syn-11#0]",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "s35",
+      "type": "single",
+      "question": "API Key 泄露后多久内必须吊销？",
+      "gold": [
+        "syn-11"
+      ],
+      "candidates": [
+        "syn-11",
+        "syn-06",
+        "syn-09",
+        "syn-05",
+        "syn-12",
+        "syn-08",
+        "syn-01",
+        "syn-02",
+        "syn-10",
+        "syn-07",
+        "syn-04"
+      ],
+      "reranked": [
+        "syn-11",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-11"
+      ],
+      "topScore": 0.7624131989831084,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1000,
+        "degraded": false,
+        "retrievalMs": 151,
+        "rerankMs": 102,
+        "totalMs": 1481
+      },
+      "wallMs": 1491,
+      "answer": "根据资料，Key 泄露时需要在 30 分钟内吊销并重新签发 [syn-11#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c01",
+      "type": "cross",
+      "question": "全量备份保留 30 天，审计记录保留多久？",
+      "gold": [
+        "syn-01",
+        "syn-08"
+      ],
+      "candidates": [
+        "syn-08",
+        "syn-01",
+        "syn-10",
+        "syn-06",
+        "syn-09",
+        "syn-02",
+        "syn-11",
+        "syn-05",
+        "syn-12",
+        "syn-04",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-08",
+        "syn-01"
+      ],
+      "citations": [
+        "syn-08"
+      ],
+      "topScore": 0.3919166500669051,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 786,
+        "degraded": false,
+        "retrievalMs": 116,
+        "rerankMs": 119,
+        "totalMs": 1505
+      },
+      "wallMs": 1517,
+      "answer": "审计数据保留 12 个月，到期后由保留期任务清理 [syn-08#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c02",
+      "type": "cross",
+      "question": "常规发布窗口是什么时候，版本升级前多久冻结变更？",
+      "gold": [
+        "syn-05",
+        "syn-12"
+      ],
+      "candidates": [
+        "syn-12",
+        "syn-05",
+        "syn-10",
+        "syn-04",
+        "syn-09",
+        "syn-11",
+        "syn-02",
+        "syn-03",
+        "syn-06",
+        "syn-08",
+        "syn-01",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-12",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-05",
+        "syn-12"
+      ],
+      "topScore": 0.6200569818962592,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1326,
+        "degraded": false,
+        "retrievalMs": 163,
+        "rerankMs": 107,
+        "totalMs": 2095
+      },
+      "wallMs": 2108,
+      "answer": "常规发布窗口为每周二、周四 14:00 到 16:00，发布前必须关联变更单 [syn-05#0]。版本升级前 24 小时冻结其他变更，且升级窗口内禁止发布业务功能 [syn-12#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c03",
+      "type": "cross",
+      "question": "灾备切换由谁决策，发布异常的回滚时限是多少？",
+      "gold": [
+        "syn-10",
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-10",
+        "syn-05",
+        "syn-02",
+        "syn-01",
+        "syn-12",
+        "syn-09",
+        "syn-03",
+        "syn-08",
+        "syn-11",
+        "syn-06",
+        "syn-07",
+        "syn-04"
+      ],
+      "reranked": [
+        "syn-10",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-10",
+        "syn-05"
+      ],
+      "topScore": 0.27789586140692885,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 688,
+        "degraded": false,
+        "retrievalMs": 113,
+        "rerankMs": 146,
+        "totalMs": 1467
+      },
+      "wallMs": 1477,
+      "answer": "灾备切换由值班经理决策，技术负责人负责执行；切换完成后需要核对数据一致性，并在 24 小时内提交事件报告 [syn-10#1]。\n\n发布异常的回滚时限是发现异常后 5 分钟内回滚到上一个稳定版本 [syn-05#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c04",
+      "type": "cross",
+      "question": "扩容需要提前多久登记变更，常规发布是否也必须关联变更单？",
+      "gold": [
+        "syn-04",
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-12",
+        "syn-10",
+        "syn-08",
+        "syn-04",
+        "syn-09",
+        "syn-02",
+        "syn-11",
+        "syn-01",
+        "syn-07",
+        "syn-06",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-04",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-04",
+        "syn-05"
+      ],
+      "topScore": 0.3487444751266616,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1280,
+        "degraded": false,
+        "retrievalMs": 118,
+        "rerankMs": 119,
+        "totalMs": 1843
+      },
+      "wallMs": 1852,
+      "answer": "扩容操作需要提前一天在变更系统登记，并通知值班同学 [syn-04#1]。常规发布同样必须关联变更单，发布前必须完成关联 [syn-05#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c05",
+      "type": "cross",
+      "question": "备份文件跨区域复制到哪些机房，灾备采用什么部署方式？",
+      "gold": [
+        "syn-01",
+        "syn-10"
+      ],
+      "candidates": [
+        "syn-01",
+        "syn-10",
+        "syn-02",
+        "syn-04",
+        "syn-12",
+        "syn-08",
+        "syn-05",
+        "syn-11",
+        "syn-09",
+        "syn-03",
+        "syn-06",
+        "syn-07"
+      ],
+      "reranked": [
+        "syn-01",
+        "syn-10"
+      ],
+      "citations": [
+        "syn-01",
+        "syn-10"
+      ],
+      "topScore": 0.3769368460989694,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1144,
+        "degraded": false,
+        "retrievalMs": 129,
+        "rerankMs": 130,
+        "totalMs": 2263
+      },
+      "wallMs": 2274,
+      "answer": "备份文件写入对象存储的 northstar-backup 桶，并跨区域复制到广州与北京两个机房 [syn-01#1]。灾备方面，平台采用同城双活部署，两个可用区之间实时同步，灾备目标 RTO 为 30 分钟、RPO 为 5 分钟，每年进行两次切换演练，最近一次在 2026 年 11 月 5 日 [syn-10#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c06",
+      "type": "cross",
+      "question": "计划内维护要提前多久公告，常规发布窗口是哪几天？",
+      "gold": [
+        "syn-09",
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-09",
+        "syn-12",
+        "syn-04",
+        "syn-02",
+        "syn-03",
+        "syn-10",
+        "syn-01",
+        "syn-11",
+        "syn-08",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-09",
+        "syn-05",
+        "syn-04"
+      ],
+      "citations": [
+        "syn-09",
+        "syn-05"
+      ],
+      "topScore": 0.40994646729001727,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 963,
+        "degraded": false,
+        "retrievalMs": 153,
+        "rerankMs": 101,
+        "totalMs": 2070
+      },
+      "wallMs": 2080,
+      "answer": "计划内维护必须提前 3 个工作日公告，且单次不超过 2 小时；因计划内维护造成的不可用不计入统计 [syn-09#1]。\n\n常规发布窗口为每周二、周四的 14:00 到 16:00，发布前必须关联变更单，并采用灰度策略：先 10% 流量观察 10 分钟，再 50% 流量观察 10 分钟，最后全量 [syn-05#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c07",
+      "type": "cross",
+      "question": "审计导出需要什么审批，账号权限多久复核一次？",
+      "gold": [
+        "syn-08",
+        "syn-06"
+      ],
+      "candidates": [
+        "syn-08",
+        "syn-06",
+        "syn-02",
+        "syn-12",
+        "syn-05",
+        "syn-11",
+        "syn-10",
+        "syn-01",
+        "syn-07",
+        "syn-09",
+        "syn-04",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-08",
+        "syn-06"
+      ],
+      "citations": [
+        "syn-08",
+        "syn-06"
+      ],
+      "topScore": 0.4758286411224257,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1341,
+        "degraded": false,
+        "retrievalMs": 150,
+        "rerankMs": 166,
+        "totalMs": 1924
+      },
+      "wallMs": 1934,
+      "answer": "审计导出需要双人审批，导出文件带水印并记录导出人 [syn-08#1]。账号权限每季度复核一次 [syn-06#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c08",
+      "type": "cross",
+      "question": "API Key 多久轮换一次，员工离职账号什么时候停用？",
+      "gold": [
+        "syn-11",
+        "syn-06"
+      ],
+      "candidates": [
+        "syn-11",
+        "syn-06",
+        "syn-09",
+        "syn-08",
+        "syn-01",
+        "syn-10",
+        "syn-12",
+        "syn-05",
+        "syn-07",
+        "syn-02",
+        "syn-04",
+        "syn-03"
+      ],
+      "reranked": [
+        "syn-11",
+        "syn-06"
+      ],
+      "citations": [
+        "syn-11",
+        "syn-06"
+      ],
+      "topScore": 0.3681060066999749,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 1281,
+        "degraded": false,
+        "retrievalMs": 198,
+        "rerankMs": 195,
+        "totalMs": 1860
+      },
+      "wallMs": 1868,
+      "answer": "API Key 每 90 天必须轮换一次 [syn-11#0]。员工离职账号由 HR 系统在最后工作日 18:00 自动停用，停用后会话立即失效 [syn-06#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c09",
+      "type": "cross",
+      "question": "费用达到预算 100% 会怎样，单个 Key 超限返回什么？",
+      "gold": [
+        "syn-07",
+        "syn-11"
+      ],
+      "candidates": [
+        "syn-07",
+        "syn-11",
+        "syn-04",
+        "syn-09",
+        "syn-12",
+        "syn-02",
+        "syn-06",
+        "syn-01",
+        "syn-05",
+        "syn-08",
+        "syn-10"
+      ],
+      "reranked": [
+        "syn-07",
+        "syn-11"
+      ],
+      "citations": [
+        "syn-07",
+        "syn-11"
+      ],
+      "topScore": 0.2792470299806223,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 837,
+        "degraded": false,
+        "retrievalMs": 187,
+        "rerankMs": 106,
+        "totalMs": 1769
+      },
+      "wallMs": 1776,
+      "answer": "费用达到预算的 100% 时，会暂停非白名单调用 [syn-07#1]。单个 Key 超过默认限流（每秒 20 次请求）时返回 429，并建议调用方采用指数退避重试 [syn-11#0]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "c10",
+      "type": "cross",
+      "question": "版本升级后的冒烟检查包含哪些项，发布灰度比例怎么走？",
+      "gold": [
+        "syn-12",
+        "syn-05"
+      ],
+      "candidates": [
+        "syn-05",
+        "syn-12",
+        "syn-10",
+        "syn-11",
+        "syn-04",
+        "syn-07",
+        "syn-02",
+        "syn-09",
+        "syn-03",
+        "syn-01",
+        "syn-08",
+        "syn-06"
+      ],
+      "reranked": [
+        "syn-12",
+        "syn-05"
+      ],
+      "citations": [
+        "syn-12",
+        "syn-05",
+        "syn-05"
+      ],
+      "topScore": 0.29648741157591657,
+      "refused": false,
+      "refusalReason": null,
+      "unavailable": false,
+      "citationCheck": "passed",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": 2370,
+        "degraded": false,
+        "retrievalMs": 132,
+        "rerankMs": 128,
+        "totalMs": 4069
+      },
+      "wallMs": 4078,
+      "answer": "冒烟检查包含四项：登录、检索、提问、引用，四项全部通过才允许解除冻结；若有失败，按回滚流程处理 [syn-12#1]。\n\n发布灰度比例分三步走：先放 10% 流量观察 10 分钟，再放 50% 流量观察 10 分钟，最后全量 [syn-05#0]。\n\n补充相关约束：常规发布窗口为每周二、周四 14:00 到 16:00，发布前必须关联变更单 [syn-05#0]；发现异常时须在 5 分钟内回滚到上一个稳定版本，发布窗口之外禁止发布，紧急修复需技术负责人审批并在事后补变更单 [syn-05#1]。",
+      "hit20": true,
+      "hit3": true,
+      "mrr3": 1.0
+    },
+    {
+      "id": "n01",
+      "type": "no_answer",
+      "question": "北极星平台的移动端 App 什么时候发布？",
+      "gold": [],
+      "candidates": [],
+      "reranked": [],
+      "citations": [],
+      "topScore": 0.15133940944650465,
+      "refused": true,
+      "refusalReason": "no_answer",
+      "unavailable": false,
+      "citationCheck": "refused",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": -1,
+        "degraded": false,
+        "retrievalMs": 339,
+        "rerankMs": 123,
+        "totalMs": 2991
+      },
+      "wallMs": 3000,
+      "answer": "[[NO_ANSWER]]",
+      "hit20": false,
+      "hit3": false,
+      "mrr3": 0.0
+    },
+    {
+      "id": "n02",
+      "type": "no_answer",
+      "question": "平台支持多少种界面语言？",
+      "gold": [],
+      "candidates": [],
+      "reranked": [],
+      "citations": [],
+      "topScore": 0.14997879456233787,
+      "refused": true,
+      "refusalReason": "no_answer",
+      "unavailable": false,
+      "citationCheck": "refused",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": -1,
+        "degraded": false,
+        "retrievalMs": 133,
+        "rerankMs": 132,
+        "totalMs": 1598
+      },
+      "wallMs": 1608,
+      "answer": "[[NO_ANSWER]]",
+      "hit20": false,
+      "hit3": false,
+      "mrr3": 0.0
+    },
+    {
+      "id": "n03",
+      "type": "no_answer",
+      "question": "公司的首席执行官是谁？",
+      "gold": [],
+      "candidates": [],
+      "reranked": [],
+      "citations": [],
+      "topScore": 0.08097443723547307,
+      "refused": true,
+      "refusalReason": "no_answer",
+      "unavailable": false,
+      "citationCheck": "refused",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": -1,
+        "degraded": false,
+        "retrievalMs": 117,
+        "rerankMs": 102,
+        "totalMs": 222
+      },
+      "wallMs": 232,
+      "answer": "",
+      "hit20": false,
+      "hit3": false,
+      "mrr3": 0.0
+    },
+    {
+      "id": "n04",
+      "type": "no_answer",
+      "question": "平台是否支持私有化部署到客户机房？",
+      "gold": [],
+      "candidates": [],
+      "reranked": [],
+      "citations": [],
+      "topScore": 0.17594965189515585,
+      "refused": true,
+      "refusalReason": "no_answer",
+      "unavailable": false,
+      "citationCheck": "refused",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": -1,
+        "degraded": false,
+        "retrievalMs": 500,
+        "rerankMs": 116,
+        "totalMs": 1344
+      },
+      "wallMs": 1353,
+      "answer": "[[NO_ANSWER]]",
+      "hit20": false,
+      "hit3": false,
+      "mrr3": 0.0
+    },
+    {
+      "id": "n05",
+      "type": "no_answer",
+      "question": "客户支持邮箱地址是什么？",
+      "gold": [],
+      "candidates": [],
+      "reranked": [],
+      "citations": [],
+      "topScore": 0.10961755192229679,
+      "refused": true,
+      "refusalReason": "no_answer",
+      "unavailable": false,
+      "citationCheck": "refused",
+      "corrected": false,
+      "timings": {
+        "firstTokenMs": -1,
+        "degraded": false,
+        "retrievalMs": 152,
+        "rerankMs": 92,
+        "totalMs": 1574
+      },
+      "wallMs": 1583,
+      "answer": "[[NO_ANSWER]]",
+      "hit20": false,
+      "hit3": false,
+      "mrr3": 0.0
+    }
+  ]
+}
