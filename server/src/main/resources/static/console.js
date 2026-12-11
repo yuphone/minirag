@@ -318,7 +318,10 @@
     if (!form) return;
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const action = (e.submitter && e.submitter.dataset.action) || 'publish';
+      const action = e.submitter && e.submitter.dataset.action;
+      if (!action) {
+        return;                       // 回车不默认发布；必须点明确的按钮
+      }
       const docId = document.getElementById('publish-doc').value.trim();
       const msg = document.getElementById('publish-msg');
       if (!docId) {
