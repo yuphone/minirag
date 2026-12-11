@@ -43,6 +43,8 @@ public class QaService {
     private static final int CONTEXT_N = 3;
     /** 生成上限，与契约一致。 */
     private static final int MAX_TOKENS = 1024;
+    /** 思考模式的输出预算：推理也占 max_tokens，1024 会被思考吃光导致没有正式回答。 */
+    private static final int MAX_TOKENS_THINKING = 3072;
     private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。"
             + "用纯文本回答：不要使用 Markdown 语法（**、#、- 列表符等），因为工作台只按纯文本展示。"
             + "如果资料不足以回答问题，只输出 [[NO_ANSWER]]，不要输出任何其他内容。";
@@ -171,7 +173,8 @@ public class QaService {
         StringBuilder full = new StringBuilder();
         long generationStart = System.currentTimeMillis();
         try {
-            String model = llm.stream(messages, MAX_TOKENS, thinking, cancelled,
+            int maxTokens = thinking ? MAX_TOKENS_THINKING : MAX_TOKENS;
+            String model = llm.stream(messages, maxTokens, thinking, cancelled,
                     reasoning -> send(sink, "thinking", Map.of("text", reasoning)),
                     token -> {
                         firstTokenAt.compareAndSet(-1, System.currentTimeMillis());
@@ -183,6 +186,13 @@ public class QaService {
             if (cancelled.get()) {
                 audit.append(username, "query", question, "cancelled");
                 sink.complete();
+                return;
+            }
+            // 只有思考、没有正式回答时不能当 passed：空答案会挂反馈，但用户什么也没看到
+            if (full.length() == 0) {
+                log.warn("llm returned empty content (thinking={})", thinking);
+                unavailable(sink, answerId, userId, username, question, "", t0,
+                        retrievalMs, rerankMs, degraded, topScore, "模型未返回回答内容");
                 return;
             }
             finish(sink, answerId, userId, username, question, full.toString(), candidates, context, model,

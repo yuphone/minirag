@@ -327,6 +327,21 @@ class QaPipelineTest {
         assertThat(sink.first("token")).doesNotContain("思考：先看资料");
     }
 
+    /** 只返回思考/空内容时必须是 unavailable，不能保存成 passed 的空答案。 */
+    @Test
+    void emptyAnswerIsUnavailableNotPassed() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink,
+                new AtomicBoolean(false), true);
+        assertThat(sink.names).contains("unavailable");
+        assertThat(sink.names).doesNotContain("citations");
+        assertThat(sink.first("done")).contains("unavailable");
+        assertThat(jdbc.queryForObject(
+                "SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("unavailable");
+    }
+
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */
     @Test
     void failureAfterFirstTokenIsUnavailableNotRefusal() {
