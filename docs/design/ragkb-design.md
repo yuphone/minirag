@@ -52,3 +52,20 @@
 
 - auth/audit 7 项（失败锁定、会话上限、MFA、审计只追加、TLS/网关、导出正文、20 例越权）——单独列为 `auth-hardening` change，不混进 bootstrap；
 - CitationGuard 仍是 Python Spike，Java 移植见 `citation-guard` change。
+
+## 6. 监控口径（新增）
+
+**上传 413 比例**（观察项，不调上限）：
+
+```sql
+-- 按天统计：被体积上限拒绝的占比
+SELECT date_trunc('day', ts) AS day,
+       count(*) FILTER (WHERE result = 'rejected-too-large')::numeric
+         / NULLIF(count(*), 0) AS reject_ratio
+FROM ragkb.audit_log
+WHERE action = 'upload'
+GROUP BY 1 ORDER BY 1 DESC;
+```
+
+- 现阶段只观察，不动 2MB：扫描版 PDF 天然容易超限，盲目调大上限会与"流式落盘 + 2C2G"的资源约束冲突；
+- 若连续一周 reject_ratio 明显偏高，再评估"只放宽图片型 PDF 的上限"或引入压缩，而不是整体调大。

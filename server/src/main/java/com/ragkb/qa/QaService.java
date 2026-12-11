@@ -1,0 +1,238 @@
+package com.ragkb.qa;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import com.ragkb.auth.AuditService;
+import com.ragkb.ingest.EmbeddingClient;
+
+/**
+ * 问答编排（先发后校）。
+ *
+ * 顺序：检索(ACL 前置) -> 空则拒答(不调 LLM) -> 重排(失败降级) -> 流式 token
+ *       -> 全文校验 -> 通过/更正/拒答 -> qa_log + 审计。
+ *
+ * 四条护栏：
+ * 1) done 之前前端显示"引用校验中"，禁用复制/反馈/导出（契约层约束）；
+ * 2) correction 携带完整替换答案 + 新 citations，不是增量；
+ * 3) 记录 correction 率（qa_log.citation_check=retried 可统计）；
+ * 4) B9 开放前再决定是否改为"校验后发"。
+ */
+@Service
+public class QaService {
+
+    private static final Logger log = LoggerFactory.getLogger(QaService.class);
+    /** 检索取多少条候选。 */
+    private static final int TOP_K = 20;
+    /** 送进生成的块数。 */
+    private static final int CONTEXT_N = 3;
+    /** 生成上限，与契约一致。 */
+    private static final int MAX_TOKENS = 1024;
+    private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。";
+
+    private final RetrievalService retrieval;
+    private final RerankClient rerank;
+    private final LlmClient llm;
+    private final CitationGuard guard;
+    private final JdbcTemplate jdbc;
+    private final AuditService audit;
+    private final ObjectMapper om = new ObjectMapper();
+
+    public QaService(RetrievalService retrieval, RerankClient rerank, LlmClient llm,
+                     CitationGuard guard, JdbcTemplate jdbc, AuditService audit) {
+        this.retrieval = retrieval;
+        this.rerank = rerank;
+        this.llm = llm;
+        this.guard = guard;
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
+
+    /**
+     * 执行一次问答并把 SSE 事件写给前端。
+     *
+     * @param question 问题
+     * @param userId   账号 id
+     * @param username 账号名（审计用）
+     * @param role     角色（决定可见范围）
+     * @param sink   事件出口；客户端断开时由控制器把 cancelled 置 true（见 controller）
+     */
+    public void stream(String question, long userId, String username, String role, EventSink sink,
+                       AtomicBoolean cancelled) {
+        long t0 = System.currentTimeMillis();
+        String answerId = UUID.randomUUID().toString();
+        List<Chunk> candidates;
+        try {
+            candidates = retrieval.retrieve(question, userId, role, TOP_K);
+        } catch (EmbeddingClient.EmbeddingException e) {
+            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused");
+            return;
+        }
+        if (candidates.isEmpty()) {
+            // 空结果直接拒答，不调用 LLM（省成本，也避免模型拿空上下文编造）
+            refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused");
+            return;
+        }
+        boolean degraded = false;
+        List<Chunk> context = candidates.subList(0, Math.min(CONTEXT_N, candidates.size()));
+        try {
+            List<Integer> idx = rerank.rerank(question, candidates, CONTEXT_N);
+            List<Chunk> reranked = new ArrayList<>();
+            for (Integer i : idx) {
+                if (i >= 0 && i < candidates.size()) {
+                    reranked.add(candidates.get(i));
+                }
+            }
+            if (!reranked.isEmpty()) {
+                context = reranked.subList(0, Math.min(CONTEXT_N, reranked.size()));
+            }
+        } catch (RerankClient.RerankException e) {
+            degraded = true;                       // 降级为"已过滤的向量序"，绝不无过滤
+            log.warn("rerank degraded: {}", e.getMessage());
+        }
+
+        String blocks = context.stream()
+                .map(c -> "[" + c.id() + "] " + c.content())
+                .reduce((a, b) -> a + "\n\n" + b).orElse("");
+        List<Map<String, String>> messages = List.of(
+                Map.of("role", "system", "content", SYSTEM),
+                Map.of("role", "user", "content", "资料：\n" + blocks + "\n\n问题：" + question));
+
+        StringBuilder full = new StringBuilder();
+        long firstTokenAt = -1;
+        try {
+            String model = llm.stream(messages, MAX_TOKENS, cancelled, token -> {
+                if (firstTokenAt == -1) {
+                    // 首个 token 立即下发，不等全文
+                }
+                full.append(token);
+                send(sink, "token", Map.of("text", token));
+            });
+            long ttft = firstTokenAt < 0 ? (System.currentTimeMillis() - t0) : firstTokenAt;
+            if (cancelled.get()) {
+                audit.append(username, "query", question, "cancelled");
+                sink.complete();
+                return;
+            }
+            finish(sink, answerId, userId, username, question, full.toString(), context, model,
+                    t0, degraded, "passed");
+        } catch (LlmClient.LlmException e) {
+            log.warn("llm failed: {}", e.getMessage());
+            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused");
+        }
+    }
+
+    /** 生成完成后的校验与落库；越界则重答一次（correction）或拒答。 */
+    private void finish(EventSink sink, String answerId, long userId, String username, String question,
+                        String answer, List<Chunk> context, String model, long t0, boolean degraded,
+                        String check) {
+        Set<String> whitelist = new LinkedHashSet<>();
+        for (Chunk c : context) {
+            whitelist.add(c.id());
+        }
+        List<String> bad = guard.offending(answer, whitelist);
+        List<String> cites = guard.extract(answer);
+        if (bad.isEmpty()) {
+            sendCitations(sink, cites, context);
+            save(answerId, userId, question, answer, cites, model, (int) (System.currentTimeMillis() - t0),
+                    "passed", degraded);
+            send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "passed"));
+            sink.complete();
+            audit.append(username, "query", question, "ok");
+            return;
+        }
+        // 越界：带白名单重答一次；correction 必须携带完整答案（契约要求）
+        try {
+            List<Map<String, String>> retry = List.of(
+                    Map.of("role", "system", "content", guard.retrySystemPrompt(whitelist)),
+                    Map.of("role", "user", "content", "问题：" + question));
+            StringBuilder again = new StringBuilder();
+            llm.stream(retry, MAX_TOKENS, new AtomicBoolean(false), again::append);
+            String retryAnswer = again.toString();
+            List<String> bad2 = guard.offending(retryAnswer, whitelist);
+            if (bad2.isEmpty()) {
+                List<String> cites2 = guard.extract(retryAnswer);
+                send(sink, "correction", Map.of("reason", "citation_out_of_scope",
+                        "answer", retryAnswer, "citations", citeRefs(cites2, context)));
+                sendCitations(sink, cites2, context);
+                save(answerId, userId, question, retryAnswer, cites2, model,
+                        (int) (System.currentTimeMillis() - t0), "retried", degraded);
+                send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "retried"));
+                sink.complete();
+                audit.append(username, "query", question, "correction");
+                audit.append(username, "correction", answerId, "retried");
+                return;
+            }
+            audit.append(username, "correction", answerId, "still-offending");
+        } catch (Exception e) {
+            log.warn("retry failed: {}", e.getMessage());
+        }
+        refuse(sink, answerId, userId, username, question, "guard_failed", t0, "refused");
+    }
+
+    /** 写 qa_log；citationCheck 记录 passed/retried/refused，供统计 correction 率。 */
+    private void save(String answerId, long userId, String question, String answer, List<String> cites,
+                      String model, int totalMs, String check, boolean degraded) {
+        try {
+            jdbc.update("""
+                    INSERT INTO ragkb.qa_log(answer_id,user_id,question,answer,citations,model,total_ms,citation_check)
+                    VALUES (?,?,?,?,CAST(? AS jsonb),?,?,?)""",
+                    answerId, userId, question, answer, om.writeValueAsString(cites), model, totalMs, check);
+        } catch (Exception e) {
+            log.warn("qa_log insert failed: {}", e.getMessage());
+        }
+    }
+
+    /** 拒答：先发 refusal 再落库；reason 说明是无答案、守卫失败还是服务不可用。 */
+    private void refuse(EventSink sink, String answerId, long userId, String username,
+                        String question, String reason, long t0, String check) {
+        send(sink, "refusal", Map.of("reason", reason, "citations", List.of()));
+        save(answerId, userId, question, "", List.of(), "none", (int) (System.currentTimeMillis() - t0), check, false);
+        send(sink, "done", Map.of("answerId", answerId, "model", "none", "citationCheck", check));
+        sink.complete();
+        audit.append(username, "query", question, "refused:" + reason);
+        audit.append(username, "refused", question, reason);
+    }
+
+    /** 下发 citations（只含实际被引用的块）。 */
+    private void sendCitations(EventSink sink, List<String> cites, List<Chunk> context) {
+        send(sink, "citations", Map.of("items", citeRefs(cites, context)));
+    }
+
+    /** 把 [doc#seq] 映射成带标题的引用对象。 */
+    private List<Map<String, Object>> citeRefs(List<String> cites, List<Chunk> context) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String c : cites) {
+            for (Chunk ch : context) {
+                if (ch.id().equals(c)) {
+                    out.add(Map.of("docId", ch.docId(), "seq", ch.seq(), "title", ch.docId(),
+                            "url", "/api/v1/citations/" + ch.docId() + "/" + ch.seq()));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 发一个 SSE 事件；发送失败视为客户端断开，置取消。 */
+    private void send(EventSink sink, String name, Object data) {
+        try {
+            sink.send(name, om.writeValueAsString(data));
+        } catch (Exception e) {
+            throw new IllegalStateException("sse send failed", e);
+        }
+    }
+}

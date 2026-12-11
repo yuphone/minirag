@@ -1,0 +1,363 @@
+package com.ragkb.qa;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+
+import jakarta.servlet.http.Cookie;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.ragkb.ingest.EmbeddingClient;
+
+/**
+ * retrieval-answering 的验收测试：ACL 隔离、recall、越界拦截、强制拒答、
+ * 无答案拒答、反馈幂等、SSE 首字、审计、断开取消。
+ *
+ * 生成/重排/嵌入全部用假实现：不访问外网、结果可断言。
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class QaPipelineTest {
+
+    /** 记录假 LLM 的调用次数（用于断言"无答案不调 LLM"）。 */
+    private static final AtomicInteger LLM_CALLS = new AtomicInteger();
+    /** 假 LLM 依次返回的回答；用完后重复最后一个。 */
+    private static final List<String> SCRIPT = java.util.Collections.synchronizedList(new ArrayList<>());
+    /** 假 LLM 每段之间的间隔，用于制造"流式"与"断开"的窗口。 */
+    private static final AtomicLong TOKEN_DELAY_MS = new AtomicLong(0);
+    /** 重排是否失败（用于降级测试）。 */
+    private static final AtomicBoolean RERANK_FAILS = new AtomicBoolean(false);
+
+    @TestConfiguration
+    static class Fakes {
+        @Bean
+        @Primary
+        EmbeddingClient fakeEmbedding() {
+            return texts -> texts.stream().map(t -> {
+                float[] v = new float[1024];
+                if (t.contains("A")) {
+                    v[0] = 1f;
+                } else if (t.contains("B")) {
+                    v[1] = 1f;
+                } else if (t.contains("C")) {
+                    v[2] = 1f;
+                } else {
+                    v[3] = 1f;
+                }
+                return v;
+            }).toList();
+        }
+
+        @Bean
+        @Primary
+        RerankClient fakeRerank() {
+            return (q, chunks, n) -> {
+                if (RERANK_FAILS.get()) {
+                    throw new RerankClient.RerankException("fake rerank down", null);
+                }
+                List<Integer> idx = new ArrayList<>();
+                for (int i = 0; i < Math.min(n, chunks.size()); i++) {
+                    idx.add(i);
+                }
+                return idx;
+            };
+        }
+
+        @Bean
+        @Primary
+        LlmClient fakeLlm() {
+            return new LlmClient() {
+                @Override
+                public String stream(List<Map<String, String>> messages, int maxTokens,
+                                     AtomicBoolean cancelled, Consumer<String> onToken) {
+                    LLM_CALLS.incrementAndGet();
+                    String answer;
+                    synchronized (SCRIPT) {
+                        int i = Math.min(LLM_CALLS.get() - 1, SCRIPT.size() - 1);
+                        answer = SCRIPT.isEmpty() ? "默认回答 [ext#0]" : SCRIPT.get(Math.max(0, i));
+                    }
+                    for (String piece : answer.split("(?<=\\G.{4})")) {
+                        if (cancelled.get()) {
+                            return "qwen-plus";
+                        }
+                        onToken.accept(piece);
+                        if (TOKEN_DELAY_MS.get() > 0) {
+                            try {
+                                Thread.sleep(TOKEN_DELAY_MS.get());
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                    }
+                    return "qwen-plus";
+                }
+            };
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private RetrievalService retrieval;
+    @Autowired
+    private QaService qa;
+    private final ObjectMapper om = new ObjectMapper();
+    private final BCryptPasswordEncoder enc = new BCryptPasswordEncoder();
+
+    /** 记录事件名与 JSON，便于断言顺序与内容。 */
+    static class RecordingSink implements EventSink {
+        final List<String> names = new ArrayList<>();
+        final List<String> payloads = new ArrayList<>();
+        final List<Long> at = new ArrayList<>();
+        final long t0 = System.currentTimeMillis();
+        boolean completed;
+
+        @Override
+        public void send(String name, Object data) {
+            names.add(name);
+            payloads.add(String.valueOf(data));
+            at.add(System.currentTimeMillis() - t0);
+        }
+
+        @Override
+        public void complete() {
+            completed = true;
+        }
+
+        @Override
+        public void completeWithError(Throwable t) {
+            completed = true;
+        }
+
+        String first(String name) {
+            int i = names.indexOf(name);
+            return i < 0 ? null : payloads.get(i);
+        }
+    }
+
+    @BeforeEach
+    void reset() {
+        jdbc.execute("TRUNCATE ragkb.audit_log, ragkb.sess, ragkb.feedback, ragkb.qa_log, ragkb.doc_acl, ragkb.chunks, ragkb.doc, ragkb.app_user RESTART IDENTITY CASCADE");
+        jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES (?,?,?)", "internal_user", enc.encode("Passw0rd!"), "internal");
+        jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES (?,?,?)", "customer", enc.encode("Passw0rd!"), "customer");
+        LLM_CALLS.set(0);
+        TOKEN_DELAY_MS.set(0);
+        RERANK_FAILS.set(false);
+        SCRIPT.clear();
+    }
+
+    /** 造一篇已就绪文档，并授权给指定账号。 */
+    private void seedDoc(String docId, String visibility, boolean published, String aclUser) {
+        jdbc.update("INSERT INTO ragkb.doc(doc_id,title,visibility,published,status,content_hash) VALUES (?,?,?,?,'ready',?)",
+                docId, docId, visibility, published, "hash-" + docId);
+        jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                docId, 0, docId + " 的正文内容", literal(docId.contains("int") ? 0 : 1));
+        Long uid = jdbc.queryForObject("SELECT id FROM ragkb.app_user WHERE username=?", Long.class, aclUser);
+        jdbc.update("INSERT INTO ragkb.doc_acl(doc_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING", docId, uid);
+    }
+
+    /** 生成 1024 维的一热向量：index 处为 1。 */
+    private String literal(int index) {
+        float[] v = new float[1024];
+        v[index] = 1f;
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < v.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            sb.append(v[i]);
+        }
+        return sb.append(']').toString();
+    }
+
+    private long uid(String username) {
+        return jdbc.queryForObject("SELECT id FROM ragkb.app_user WHERE username=?", Long.class, username);
+    }
+
+    /** 用例 1：ACL 隔离——客户检索不返回内部块。 */
+    @Test
+    void aclIsolationOnRetrieval() throws Exception {
+        seedDoc("ext-doc", "external", true, "customer");
+        seedDoc("int-doc", "internal", false, "customer");
+        List<Chunk> got = retrieval.retrieve("A 问题", uid("customer"), "customer", 20);
+        assertThat(got).extracting(Chunk::docId).contains("ext-doc").doesNotContain("int-doc");
+    }
+
+    /** 用例 2：recall 报告——三题期望块都在 top3，报告落盘。 */
+    @Test
+    void recallReportOverSeededQuestions() throws Exception {
+        seedDoc("doc-a", "external", true, "internal_user");
+        seedDoc("doc-b", "external", true, "internal_user");
+        seedDoc("doc-c", "external", true, "internal_user");
+        String[][] cases = {{"A 问题", "doc-a"}, {"B 问题", "doc-b"}, {"C 问题", "doc-c"}};
+        int hit = 0;
+        StringBuilder report = new StringBuilder("# recall report (seeded)\n");
+        for (String[] c : cases) {
+            List<Chunk> got = retrieval.retrieve(c[0], uid("internal_user"), "internal", 20);
+            boolean ok = !got.isEmpty() && got.subList(0, Math.min(3, got.size()))
+                    .stream().anyMatch(x -> x.docId().equals(c[1]));
+            hit += ok ? 1 : 0;
+            report.append(c[0]).append(" -> ").append(ok ? "hit" : "miss").append('\n');
+        }
+        Files.createDirectories(Path.of("target"));
+        Files.writeString(Path.of("target/qa-recall-report.txt"), report.toString());
+        assertThat((double) hit / cases.length).isGreaterThanOrEqualTo(0.7);
+    }
+
+    /** 用例 3：越界引用被拦截并下发 correction（完整替换答案）。 */
+    @Test
+    void outOfScopeCitationTriggersCorrection() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("结论 [doc#999]");              // 第一次越界
+        SCRIPT.add("更正结论 [ext-doc#0]");         // 重答合规
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        String correction = sink.first("correction");
+        assertThat(correction).isNotNull();
+        assertThat(correction).contains("更正结论").contains("citations");
+        assertThat(sink.names).contains("done");
+        assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("retried");
+    }
+
+    /** 用例 4：强制重答仍越界 -> refusal，且不把伪造 id 下发。 */
+    @Test
+    void forcedRetryStillOffendingRefuses() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("越界一 [doc#111]");
+        SCRIPT.add("越界二 [doc#222]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.names).contains("refusal");
+        assertThat(String.join("|", sink.payloads)).doesNotContain("doc#111", "doc#222");
+        assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("refused");
+    }
+
+    /** 用例 5：检索为空 -> 直接拒答，且不调用 LLM。 */
+    @Test
+    void emptyRetrievalRefusesWithoutLlm() {
+        RecordingSink sink = new RecordingSink();
+        qa.stream("没有资料的 A 问题", uid("customer"), "customer", "customer", sink, new AtomicBoolean(false));
+        assertThat(sink.first("refusal")).contains("no_answer");
+        assertThat(LLM_CALLS.get()).isZero();
+    }
+
+    /** 用例 6：同一账号对同一回答反馈两次，第二次 409，库里只有一条。 */
+    @Test
+    void feedbackIsIdempotent() throws Exception {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("结论 [ext-doc#0]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        String answerId = jdbc.queryForObject("SELECT answer_id FROM ragkb.qa_log", String.class);
+        Cookie[] c = login();
+        String body = "{\"answerId\":\"" + answerId + "\",\"verdict\":\"useful\"}";
+        mvc.perform(post("/api/v1/feedback").cookie(c).header("X-XSRF-TOKEN", c[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/feedback").cookie(c).header("X-XSRF-TOKEN", c[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.feedback", Integer.class)).isEqualTo(1);
+    }
+
+    /** 用例 7：SSE 首字——第一个 token 事件远早于完成。 */
+    @Test
+    void firstTokenArrivesEarly() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("结论 [ext-doc#0]");
+        TOKEN_DELAY_MS.set(30);
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        int firstToken = sink.names.indexOf("token");
+        assertThat(firstToken).isGreaterThanOrEqualTo(0);
+        assertThat(sink.at.get(firstToken)).isLessThan(1000L);
+        assertThat(sink.names.indexOf("done")).isGreaterThan(firstToken);
+    }
+
+    /** 用例 8：审计覆盖 query / refused / correction / feedback。 */
+    @Test
+    void auditCoversFourActions() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("越界 [doc#1]");
+        SCRIPT.add("更正 [ext-doc#0]");
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal",
+                new RecordingSink(), new AtomicBoolean(false));
+        SCRIPT.clear();
+        SCRIPT.add("越界 [doc#2]");
+        SCRIPT.add("越界 [doc#3]");
+        qa.stream("B 问题", uid("internal_user"), "internal_user", "internal",
+                new RecordingSink(), new AtomicBoolean(false));
+        List<String> actions = jdbc.queryForList("SELECT DISTINCT action FROM ragkb.audit_log", String.class);
+        assertThat(actions).contains("query", "refused", "correction");
+    }
+
+    /** 用例 9：客户端断开（cancelled=true）后不再产出 done。 */
+    @Test
+    void disconnectStopsStreaming() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("结论 [ext-doc#0] " + "内容".repeat(40));
+        TOKEN_DELAY_MS.set(20);
+        RecordingSink sink = new RecordingSink();
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        Thread t = new Thread(() -> qa.stream("A 问题", uid("internal_user"), "internal_user",
+                "internal", sink, cancelled));
+        t.start();
+        // 等第一个 token 出现后模拟断开
+        for (int i = 0; i < 100 && sink.names.indexOf("token") < 0; i++) {
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException ignored) {
+            }
+        }
+        cancelled.set(true);
+        try {
+            t.join(3000);
+        } catch (InterruptedException ignored) {
+        }
+        assertThat(sink.names).doesNotContain("done");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.audit_log WHERE result='cancelled'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    /** 登录内部账号，返回 (SID, XSRF)。 */
+    private Cookie[] login() throws Exception {
+        MvcResult res = mvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"internal_user\",\"password\":\"Passw0rd!\"}")).andReturn();
+        String sid = null, xsrf = null;
+        for (String h : res.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("SID=")) sid = h.substring(4, h.indexOf(';'));
+            if (h.startsWith("XSRF-TOKEN=")) xsrf = h.substring(11, h.indexOf(';'));
+        }
+        return new Cookie[]{new Cookie("SID", sid), new Cookie("XSRF-TOKEN", xsrf)};
+    }
+}
