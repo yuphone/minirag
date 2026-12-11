@@ -393,7 +393,7 @@ def write_report(rows, out_path, base, db):
 | answerable | {len(ans_scores)} | {fmt(ans_scores[0] if ans_scores else None)} | {fmt(pct(ans_scores, 50))} | {fmt(ans_scores[-1] if ans_scores else None)} |
 | no_answer | {len(noans_scores)} | {fmt(noans_scores[0] if noans_scores else None)} | {fmt(pct(noans_scores, 50))} | {fmt(noans_scores[-1] if noans_scores else None)} |
 
-- 配置阈值 `QA_MIN_RERANK_SCORE={gate}`；低于阈值的题数：no_answer {below_noans}/{len(noans_scores)}，answerable {below_ans}/{len(ans_scores)}
+- 本轮运行阈值 `QA_MIN_RERANK_SCORE={gate}`（**实验值，非当前代码默认**；当前默认 0.10，只早退极低分，灰区交给 `[[NO_ANSWER]]` 与后置校验）；低于阈值的题数：no_answer {below_noans}/{len(noans_scores)}，answerable {below_ans}/{len(ans_scores)}
 - no_answer 分数明细：{", ".join(fmt(v) for v in noans_scores) or "无"}
 - answerable 最低 5 条：{", ".join(fmt(v) for v in ans_scores[:5]) or "无"}
 
@@ -438,9 +438,9 @@ def write_report(rows, out_path, base, db):
 
 ## 发现
 
-1. **三层拒答已生效**：检索门阈值 {gate}（no_answer 5/5 低于阈值）、结构化标记 `[[NO_ANSWER]]`、生成后措辞兜底；本轮 no_answer 拒答 {noans_refused}/{len(noans)}，可答题未因阈值被误拒。
-2. **阈值余量很小**：no_answer 最高 {fmt(noans_scores[-1] if noans_scores else None)}，可答题最低 {fmt(ans_scores[0] if ans_scores else None)}，间隔约 0.003；换语料、换模型或重排版本变化都必须重新标定，不能把 {gate} 当通用常数。
-3. **本轮上游尾部延迟**：{len(errors)} 题被判为服务不可用（LLM 超时，rc=unavailable），已从指标中剔除并单列；本轮成功样本的 user TTFT 仍偏高，同日更早一次 50 题运行（未启用检索门）P50/P95 为 1443/2573ms。TTFT 是否达标应以稳定时段重复运行为准，本轮不作为代码回归结论，也不宣称达标。
+1. **三层拒答已生效（实验阈值运行）**：本轮用 {gate} 运行，no_answer 5/5 低于阈值；结构化标记 `[[NO_ANSWER]]` 与生成后措辞兜底同时存在。当前代码默认已降为 0.10，只早退极低分；因此本轮 5/5 不能直接归因于当前默认值，需按新默认重跑确认灰区题目仍被标记/兜底拦住。
+2. **0.176 vs 0.179 是噪声**：间隔仅约 0.003，不能把 {gate} 当门槛或对外口径；需要独立 holdout（30–50 题）报告分布、AUC 与重叠，再决定是否设灰区阈值。
+3. **上游超时**：本轮 {len(errors)} 题 `unavailable`（60s 超时），已剔除；代码已改为 10s 超时 + 一次重试 + 连续失败熔断 30s，但本报告**尚未**按“正常/降级上游”分组，也未做 3 次运行取中位数，TTFT 结论待补。
 4. **recall 仍是合成集**：{len(corpus_docs())} 篇、每篇 2 段且关键词密集，recall 偏高；correction=0 只说明没有越界引用，不代表引用支持结论，语义蕴含仍需抽检。
 
 ## 复现
