@@ -17,11 +17,12 @@
 <main class="grid">
   <section class="card">
     <h2>资料</h2>
-    <form id="upload-form" class="stack">
+    <form id="upload-form" class="stack" th:if="${canUpload}">
       <input id="file" type="file" accept=".txt,.md" required>
       <button type="submit">上传</button>
       <p id="upload-msg" class="hint" role="status"></p>
     </form>
+    <p class="hint" th:unless="${canUpload}">客户账号只能查看已授权且已发布的资料；需要上传请联系管理员。</p>
     <ul id="doc-list" class="list"></ul>
     <p class="hint">状态为“处理中”时每 2 秒自动刷新；仅显示你有权查看的资料。</p>
   </section>

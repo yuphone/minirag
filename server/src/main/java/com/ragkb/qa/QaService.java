@@ -42,7 +42,8 @@ public class QaService {
     private static final int CONTEXT_N = 3;
     /** 生成上限，与契约一致。 */
     private static final int MAX_TOKENS = 1024;
-    private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。";
+    private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。"
+            + "用纯文本回答：不要使用 Markdown 语法（**、#、- 列表符等），因为工作台只按纯文本展示。";
 
     private final RetrievalService retrieval;
     private final RerankClient rerank;

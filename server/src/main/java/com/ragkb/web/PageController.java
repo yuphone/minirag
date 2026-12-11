@@ -50,6 +50,8 @@ public class PageController {
         model.addAttribute("username", cur.username());
         model.addAttribute("role", cur.role());
         model.addAttribute("isAdmin", "admin".equals(cur.role()));
+        // 上传只对内部角色开放；客户看到按钮但服务端 403 属误导，页面直接不渲染
+        model.addAttribute("canUpload", "admin".equals(cur.role()) || "internal".equals(cur.role()));
         return "console";
     }
 

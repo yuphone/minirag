@@ -19,6 +19,18 @@ spring:
     enabled: ${SPRING_FLYWAY_ENABLED:true}
     locations: classpath:db/migration
     baseline-on-migrate: false
+    # 历史表与业务对象统一放 ragkb：public 里可能残留 Spike 表，
+    # 若历史表留在 public 会因"schema 非空但无历史表"直接启动失败
+    schemas: ragkb
+    default-schema: ragkb
+    create-schemas: true
+  web:
+    resources:
+      # jar 内静态资源的 Last-Modified 固定为 1980，浏览器会拿旧 js/css 不刷新；
+      # 内部工作台体积很小，直接不缓存，避免"代码已修但页面还是旧逻辑"
+      cache:
+        cachecontrol:
+          no-store: true
 
 logging:
   level:

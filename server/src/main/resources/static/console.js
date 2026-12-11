@@ -106,7 +106,12 @@
     });
   }
 
-  /** 逐行解析 SSE：event: <name> / data: <json>。 */
+  /**
+   * 逐行解析 SSE：event: <name> / data: <json>。
+   *
+   * 冒号后的空格是可选的：Spring 的 SseEmitter 实际输出 "event:token" / "data:{...}"，
+   * 只认带空格的写法会让整条流静默失效（页面空白）。两种都兼容，data 只剥一个前导空格。
+   */
   async function readSse(response, onEvent) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -121,8 +126,8 @@
         const lines = f.split('\n');
         let name = 'message', data = '';
         lines.forEach((l) => {
-          if (l.startsWith('event: ')) name = l.slice(7).trim();
-          if (l.startsWith('data: ')) data += l.slice(6);
+          if (l.startsWith('event:')) name = l.slice(6).trim();
+          if (l.startsWith('data:')) data += l.slice(5).replace(/^ /, '');
         });
         if (data) {
           try { onEvent(name, JSON.parse(data)); } catch (_) { /* 忽略坏帧 */ }
