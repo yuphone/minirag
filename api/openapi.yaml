@@ -233,7 +233,7 @@ paths:
         - `citations`：生成结束后下发，`items` 为本次引用的块（docId/seq/title/url）；
         - `correction`：引用越界且重答成功时下发，前端必须**替换**已显示回答；
         - `refusal`：无答案或重答仍越界时下发，前端替换为拒答文案；
-        - `done`：结束事件，带 answerId、model、citationCheck 与 `timings`（retrievalMs / rerankMs / firstTokenMs / totalMs / degraded；firstTokenMs=-1 表示未生成）。
+        - `done`：结束事件，带 answerId、model、citationCheck 与 `timings`（retrievalMs / rerankMs / firstTokenMs / totalMs / degraded；firstTokenMs 为 LLM 首字、不含检索与重排，-1 表示未生成）。
         事件帧格式：`event: <name>` 换行 `data: <json>` 换行 换行。
       security:
         - bearerAuth: []

@@ -124,13 +124,15 @@ public class QaService {
                 Map.of("role", "user", "content", "资料：\n" + blocks + "\n\n问题：" + question));
 
         StringBuilder full = new StringBuilder();
+        long generationStart = System.currentTimeMillis();
         try {
             String model = llm.stream(messages, MAX_TOKENS, cancelled, token -> {
                 firstTokenAt.compareAndSet(-1, System.currentTimeMillis());
                 full.append(token);
                 send(sink, "token", Map.of("text", token));
             });
-            long firstMs = firstTokenAt.get() < 0 ? -1 : firstTokenAt.get() - t0;
+            // LLM 首字只算生成段，不含检索与重排；整段耗时另由 totalMs 表达
+            long firstMs = firstTokenAt.get() < 0 ? -1 : firstTokenAt.get() - generationStart;
             if (cancelled.get()) {
                 audit.append(username, "query", question, "cancelled");
                 sink.complete();
@@ -225,7 +227,8 @@ public class QaService {
     /**
      * 三段耗时（毫秒）：检索、重排、LLM 首字；totalMs 为整段耗时。
      *
-     * firstTokenMs = -1 表示没有生成（拒答）；degraded=true 表示重排降级。
+     * firstTokenMs 从生成开始计时（不含检索/重排）；-1 表示没有生成（拒答）；
+     * degraded=true 表示重排降级。
      */
     private Map<String, Object> timings(long t0, long retrievalMs, long rerankMs,
                                         long firstTokenMs, boolean degraded) {
