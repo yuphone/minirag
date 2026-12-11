@@ -348,6 +348,7 @@
       const thinkingOn = document.getElementById('thinking').checked;
       const msg = createAssistantMessage(question);
       let answer = '';
+      let answerStarted = false;
       send.disabled = true;
 
       try {
@@ -361,14 +362,22 @@
         await readSse(res, (name, data) => {
           if (name === 'thinking') {
             msg.thinking.hidden = false;
+            // 思考期间自动展开；正式回答一开始就收起，避免长思考挡住答案
+            if (!answerStarted) msg.thinking.open = true;
             msg.pre.textContent += data.text || '';
             msg.thinking.querySelector('summary').textContent = '思考过程（' + msg.pre.textContent.length + ' 字）';
             scrollChat();
           } else if (name === 'token') {
+            if (!answerStarted) {
+              answerStarted = true;
+              msg.thinking.open = false;
+            }
             answer += data.text || '';
             msg.text.textContent = answer;           // textContent：不解析 HTML，天然防 XSS
             scrollChat();
           } else if (name === 'correction') {
+            answerStarted = true;
+            msg.thinking.open = false;
             answer = data.answer || '';
             msg.text.textContent = answer;           // 整段替换，不是追加
             scrollChat();
@@ -376,6 +385,7 @@
             answer = '资料中没有可支撑该问题的内容。';
             msg.text.textContent = answer;
             msg.wrap.classList.add('refused');
+            msg.thinking.open = false;
             msg.state.hidden = true;
             msg.feedback.hidden = true;
             scrollChat();
@@ -386,6 +396,7 @@
               : '回答未完成：服务异常，请稍后重试';
             msg.text.textContent = answer;
             msg.wrap.classList.add('error');
+            msg.thinking.open = false;
             msg.state.hidden = true;
             msg.feedback.hidden = true;
             scrollChat();
@@ -394,6 +405,7 @@
             scrollChat();
           } else if (name === 'done') {
             msg.wrap.dataset.answerId = data.answerId || '';
+            msg.thinking.open = false;
             msg.state.hidden = true;
             msg.feedback.hidden = data.citationCheck === 'refused'
               || data.citationCheck === 'unavailable';
