@@ -50,6 +50,31 @@ ragkb:
     llm-model: ${LLM_MODEL_ID:qwen-plus}
     embedding-model: ${EMBEDDING_MODEL_ID:text-embedding-v4}
     rerank-model: ${RERANK_MODEL_ID:gte-rerank-v2}
+  cookie:
+    # 生产必须为 true（HTTPS 下才下发 Secure）；本地 http 调试默认 false
+    secure: ${COOKIE_SECURE:false}
+  login:
+    max-failures: 5
+    lock-for: PT15M
+    rate-limit:
+      # 同一 IP 5 分钟内最多 20 次登录尝试；多实例部署需网关或 Redis 才能全局一致
+      max: ${LOGIN_RATE_MAX:20}
+      window: PT5M
+  session:
+    idle: PT30M
+    absolute: PT12H
+    # 过期行清理：默认 10 分钟一次；测试关闭避免干扰断言
+    cleanup-enabled: ${SESSION_CLEANUP_ENABLED:true}
+    cleanup-ms: 600000
+  audit:
+    # 审计保留期与清理时间；应用账号只能 INSERT/SELECT，删除走 SECURITY DEFINER 函数
+    retention-days: ${AUDIT_RETENTION_DAYS:180}
+    purge-enabled: ${AUDIT_PURGE_ENABLED:true}
+    purge-cron: "0 30 3 * * *"
+  smoke-guard:
+    # 生产启动自检：命中冒烟账号即拒绝启动；测试 profile 关闭
+    enabled: ${SMOKE_GUARD_ENABLED:true}
+    usernames: admin_smoke,internal_smoke,customer_smoke
   worker:
     scheduled: true
     delay-ms: 2000

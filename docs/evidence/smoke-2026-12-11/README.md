@@ -6,7 +6,7 @@
 - 数据库：Docker `pg-rag`（PostgreSQL 16.16 + pgvector 1.0.0），库 `ragkb`，Flyway 历史表在 `ragkb` schema
 - 模型：`.env` 中的真实百炼配置（`qwen4-max` / `text-embedding-v4` / `gte-rerank-v2`），未使用假模型
 - 浏览器：IDE 内置 Chrome（Chromium 142）
-- 账号（冒烟专用，仅存在于本地库）：
+- 账号（冒烟专用，仅存在于本地库；冒烟结束后已删除，启动自检会拦截同名账号）：
   - `admin_smoke` / admin
   - `internal_smoke` / internal
   - `customer_smoke` / customer

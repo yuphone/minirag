@@ -34,3 +34,16 @@ ragkb:
   cleanup:
     # 测试里 0 小时，孤儿文件立刻可清
     retention-hours: 0
+  # 测试库本来就没有冒烟账号；显式关闭以免误伤
+  smoke-guard:
+    enabled: false
+  session:
+    # 关闭定时清理，避免与"超时失效"用例竞争
+    cleanup-enabled: false
+  audit:
+    # 关闭定时清理；保留期用例直接调函数
+    purge-enabled: false
+  login:
+    rate-limit:
+      # 测试套件里登录次数很多；限流本身由 AuthHardeningTest 单独用 20 验证
+      max: 1000

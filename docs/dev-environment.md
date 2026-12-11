@@ -164,7 +164,21 @@ DROP TABLE chunks;
 - [ ] `.env` 已被 `.gitignore` 覆盖（`git check-ignore -v .env` 有输出）
 - [ ] 冒烟第 5、6 步结果符合预期
 
-## 8. 变更记录
+## 8. 首个管理员与演示账号
+
+仓库不 seed 任何账号（口令进仓库等于后门）。首次部署用一次性 SQL 创建管理员：
+
+```bash
+HASH=$(htpasswd -bnBC 10 "" '强口令' | tr -d ':\n')
+psql "$DB_URL" -c "INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES ('ops_admin','$HASH','admin');"
+```
+
+- 之后的开通/停用/删除/解锁都走 `POST /api/v1/admin/users` 等接口；
+- 本机冒烟如需 `admin_smoke` 等账号，用完即删；应用启动时会检查，命中即拒绝启动；
+  `SMOKE_GUARD_ENABLED=false` 只应在测试环境使用；
+- 生产应使用非超级用户的应用角色，并由独立角色执行迁移，"审计只能 INSERT"才真正生效。
+
+## 9. 变更记录
 
 | 版本 | 日期 | 变更 |
 | --- | --- | --- |

@@ -152,11 +152,13 @@ class AuthFoundationTest {
     @Test
     void idleAndAbsoluteTimeout() throws Exception {
         Cookie[] idle = login("customer", "Passw0rd!");
-        jdbc.update("UPDATE ragkb.sess SET last_seen = now() - interval '31 minutes' WHERE token = ?", idle[0].getValue());
+        jdbc.update("UPDATE ragkb.sess SET last_seen = now() - interval '31 minutes' WHERE token_hash = ?",
+                SessionService.sha256(idle[0].getValue()));
         mvc.perform(get("/api/v1/documents").cookie(idle)).andExpect(status().isUnauthorized());
 
         Cookie[] abs = login("customer", "Passw0rd!");
-        jdbc.update("UPDATE ragkb.sess SET created_at = now() - interval '13 hours' WHERE token = ?", abs[0].getValue());
+        jdbc.update("UPDATE ragkb.sess SET created_at = now() - interval '13 hours' WHERE token_hash = ?",
+                SessionService.sha256(abs[0].getValue()));
         mvc.perform(get("/api/v1/documents").cookie(abs)).andExpect(status().isUnauthorized());
     }
 

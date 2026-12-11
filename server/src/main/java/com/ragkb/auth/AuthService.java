@@ -41,11 +41,11 @@ public class AuthService {
     /**
      * 校验凭据并更新失败计数。
      *
-     * @return 成功时返回用户行；失败、锁定、账号不存在一律返回 null
+     * @return 成功时返回用户行；失败、锁定、停用、账号不存在一律返回 null
      */
     public Authed authenticate(String username, String password) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, username, pw_hash, role, failed_count, locked_until
+                SELECT id, username, pw_hash, role, failed_count, locked_until, disabled_at
                 FROM ragkb.app_user WHERE username = ?""", username);
         if (rows.isEmpty()) {
             // 对不存在的账号也做一次哈希校验，避免响应时间差泄露账号是否存在
@@ -53,6 +53,9 @@ public class AuthService {
             return null;
         }
         Map<String, Object> r = rows.get(0);
+        if (r.get("disabled_at") != null) {
+            return null;                       // 停用与口令错误同一结果，不泄露账号状态
+        }
         Instant lockedUntil = r.get("locked_until") == null
                 ? null : ((java.sql.Timestamp) r.get("locked_until")).toInstant();
         if (lockedUntil != null && Instant.now().isBefore(lockedUntil)) {
@@ -70,6 +73,16 @@ public class AuthService {
         }
         jdbc.update("UPDATE ragkb.app_user SET failed_count = 0, locked_until = NULL WHERE id = ?", r.get("id"));
         return new Authed((Long) r.get("id"), (String) r.get("username"), (String) r.get("role"));
+    }
+
+    /**
+     * 管理员解锁：清零失败计数并清掉锁定时间。
+     *
+     * @return true 账号存在且已解锁；false 账号不存在
+     */
+    public boolean unlock(String username) {
+        return jdbc.update("UPDATE ragkb.app_user SET failed_count = 0, locked_until = NULL WHERE username = ?",
+                username) > 0;
     }
 
     /** 登录成功后的用户快照；不含口令与计数。 */
