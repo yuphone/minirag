@@ -1,6 +1,6 @@
 # 变更提案：auth-hardening
 
-## 为什么
+## Why
 D4a 只做了六项最小演示，requirements 3.3 还有 7 项未实现；这些直接关系到"零越权"红线，必须单独立项，不能混进 bootstrap 或 citation-guard。
 
 ## 七项缺口

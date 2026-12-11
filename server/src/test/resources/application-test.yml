@@ -1,0 +1,21 @@
+# 测试专用：真实 PostgreSQL 16（本地 Docker / CI service container），不使用 H2。
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://127.0.0.1:5432/ragkb_auth_test}
+    username: ${TEST_DB_USER:ragkb}
+    password: ${TEST_DB_PASSWORD:ragkb}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 历史表与业务对象都放 ragkb，避免"历史在 public、表在 ragkb"导致第二次启动报
+    # "Found non-empty schema(s) ragkb but no schema history table"
+    schemas: ragkb
+    default-schema: ragkb
+    create-schemas: true
+    clean-disabled: false
+server:
+  port: 0
+logging:
+  level:
+    root: WARN
+    com.ragkb: INFO

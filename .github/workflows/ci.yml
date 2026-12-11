@@ -8,6 +8,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        # 与生产同款镜像：PostgreSQL 16 + pgvector；测试连真实库，不用 H2
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ragkb
+          POSTGRES_PASSWORD: ragkb
+          POSTGRES_DB: ragkb_auth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ragkb -d ragkb_auth_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/ragkb_auth_test
+      TEST_DB_USER: ragkb
+      TEST_DB_PASSWORD: ragkb
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,5 +37,4 @@ jobs:
           cache: maven
       - name: build & test
         working-directory: server
-        # 不连数据库：测试用 @WebMvcTest 切片，Flyway 不在测试上下文加载
         run: mvn -B -q verify

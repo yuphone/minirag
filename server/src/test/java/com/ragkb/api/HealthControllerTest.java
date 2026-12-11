@@ -7,7 +7,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.ragkb.auth.SessionInterceptor;
 
 /**
  * 存活探针的切片测试。
@@ -18,6 +21,10 @@ import org.springframework.test.web.servlet.MockMvc;
 class HealthControllerTest {
 
     /** Spring 注入的 MockMvc，用于在不启端口的情况下发请求。 */
+    /** 切片测试不加载数据源，这里用 mock 顶替会话拦截器（WebConfig 依赖它）。 */
+    @MockBean
+    private SessionInterceptor sessionInterceptor;
+
     @Autowired
     private MockMvc mvc;
 

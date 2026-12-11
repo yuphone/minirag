@@ -1,9 +1,9 @@
 # 变更提案：bootstrap-ragkb
 
-## 为什么
+## Why
 需要一个可编译、可部署、可观测的空壳，后续所有变更（引用校验、权限硬化）都挂在它上面；现在只有 Spike 代码，没有生产骨架。
 
-## 变更内容
+## What Changes
 - 新建 `server/` Maven 模块（Spring Boot 3.x、Java 18）；
 - 配置外置（环境变量），不提交任何密钥；
 - Flyway 建立基线（仅 schema，不建业务表）；
