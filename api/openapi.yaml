@@ -223,6 +223,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/ask/stream:
+    post:
+      tags: [qa]
+      summary: 流式问答（SSE）
+      description: |
+        事件类型与顺序：
+        - `token`：逐段文本，**首个 token 必须在生成开始时立即下发**，不得等全文完成；
+        - `citations`：生成结束后下发，`items` 为本次引用的块（docId/seq/title/url）；
+        - `correction`：引用越界且重答成功时下发，前端必须**替换**已显示回答；
+        - `refusal`：无答案或重答仍越界时下发，前端替换为拒答文案；
+        - `done`：结束事件，带 answerId、model 与 citationCheck。
+        事件帧格式：`event: <name>` 换行 `data: <json>` 换行 换行。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+      responses:
+        '200':
+          description: SSE 流（text/event-stream）
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: 见 description 中的事件定义
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: 检索或生成不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/citations/{docId}/{seq}:
     get:
       tags: [qa]
@@ -489,6 +526,39 @@ components:
         note:
           type: string
           maxLength: 200
+
+    SseEvent:
+      type: object
+      description: 仅用于文档说明；实际以 SSE 帧发送
+      required: [event, data]
+      properties:
+        event:
+          type: string
+          enum: [token, citations, correction, refusal, done]
+        data:
+          type: object
+          properties:
+            text:
+              type: string
+              description: token 事件
+            items:
+              type: array
+              description: citations 事件的引用列表
+              items:
+                $ref: '#/components/schemas/CitationRef'
+            reason:
+              type: string
+              description: correction/refusal 的原因
+            answer:
+              type: string
+              description: correction 的新回答全文
+            answerId:
+              type: string
+            model:
+              type: string
+            citationCheck:
+              type: string
+              enum: [passed, retried, refused]
 
     Error:
       type: object

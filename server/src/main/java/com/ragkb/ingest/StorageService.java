@@ -70,6 +70,11 @@ public class StorageService {
         return Files.readString(Path.of(path));
     }
 
+    /** 存储根目录；清理任务需要它扫描孤儿文件。 */
+    public Path root() {
+        return root;
+    }
+
     /** 落盘结果：路径与内容哈希。 */
     public record Saved(Path path, String sha256) {}
 }

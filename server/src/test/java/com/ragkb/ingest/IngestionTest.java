@@ -82,6 +82,9 @@ class IngestionTest {
     /** 手动推进 worker。 */
     @Autowired
     private IngestionWorker worker;
+    /** 手动触发孤儿文件清理。 */
+    @Autowired
+    private OrphanCleanupJob orphanCleanup;
 
     private final ObjectMapper om = new ObjectMapper();
     private final BCryptPasswordEncoder enc = new BCryptPasswordEncoder();
@@ -232,6 +235,50 @@ class IngestionTest {
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM ragkb.audit_log WHERE action='upload' AND result='denied-role'",
                 Integer.class)).isEqualTo(1);
+    }
+
+    /** 用例 9：同内容不同可见性必须各存一份（去重键 = hash + visibility）。 */
+    @Test
+    void dedupeKeyIncludesVisibility() throws Exception {
+        Cookie[] c = login("internal_user");
+        String a = om.readTree(upload(c, "a.md", "同内容不同可见性。")).get("docId").asText();
+        MockMultipartFile f = new MockMultipartFile("file", "b.md", "text/plain",
+                "同内容不同可见性。".getBytes(StandardCharsets.UTF_8));
+        String body = mvc.perform(multipart("/api/v1/documents").file(f).param("visibility", "external")
+                        .cookie(c).header("X-XSRF-TOKEN", c[1].getValue()))
+                .andReturn().getResponse().getContentAsString();
+        String b = om.readTree(body).get("docId").asText();
+        assertThat(b).isNotEqualTo(a);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.doc", Integer.class)).isEqualTo(2);
+    }
+
+    /** 用例 10：processing 超时（模拟崩溃）被重置；超过尝试上限则进 failed（死信）。 */
+    @Test
+    void staleProcessingIsRecoveredOrDeadLettered() throws Exception {
+        Cookie[] c = login("internal_user");
+        String docId = om.readTree(upload(c, "s.md", "崩溃恢复测试。")).get("docId").asText();
+        jdbc.update("UPDATE ragkb.doc SET status='processing', processing_started_at=now()-interval '30 minutes' WHERE doc_id=?", docId);
+        assertThat(worker.recoverStale()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM ragkb.doc WHERE doc_id=?", String.class, docId)).isEqualTo("pending");
+
+        jdbc.update("UPDATE ragkb.doc SET status='processing', attempts=2, processing_started_at=now()-interval '30 minutes' WHERE doc_id=?", docId);
+        worker.recoverStale();
+        assertThat(jdbc.queryForObject("SELECT status FROM ragkb.doc WHERE doc_id=?", String.class, docId)).isEqualTo("failed");
+    }
+
+    /** 用例 11：孤儿文件（库里没有对应 doc）被清理，在用的文件保留。 */
+    @Test
+    void orphanFilesAreCleaned() throws Exception {
+        Cookie[] c = login("internal_user");
+        String docId = om.readTree(upload(c, "keep.md", "在用文件。")).get("docId").asText();
+        Path root = Path.of("target/test-uploads");
+        Path orphan = root.resolve("orphan-123.md");
+        Files.writeString(orphan, "没有库记录的残留文件", StandardCharsets.UTF_8);
+        int removed = orphanCleanup.cleanup();
+        assertThat(removed).isGreaterThanOrEqualTo(1);
+        assertThat(Files.exists(orphan)).isFalse();
+        String inUse = jdbc.queryForObject("SELECT storage_path FROM ragkb.doc WHERE doc_id=?", String.class, docId);
+        assertThat(Files.exists(Path.of(inUse))).isTrue();
     }
 
     /** 用例 8：嵌入前两次失败、第三次成功 -> 重试生效且最终 ready。 */

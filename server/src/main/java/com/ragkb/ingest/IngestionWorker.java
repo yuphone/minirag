@@ -33,16 +33,24 @@ public class IngestionWorker {
     private final TransactionTemplate tx;
     /** 定时开关：测试关闭，改用 processOne() 手动推进，避免 flaky。 */
     private final boolean scheduled;
+    /** processing 超过该分钟数视为崩溃遗留，重置回 pending（重启恢复）。 */
+    private final int staleMinutes;
+    /** 单篇最多尝试次数；超过即 failed（死信），不再自动重试。 */
+    private final int maxAttempts;
 
     public IngestionWorker(JdbcTemplate jdbc, StorageService storage, EmbeddingClient embedding,
                            AuditService audit, TransactionTemplate tx,
-                           @Value("${ragkb.worker.scheduled:true}") boolean scheduled) {
+                           @Value("${ragkb.worker.scheduled:true}") boolean scheduled,
+                           @Value("${ragkb.worker.stale-minutes:10}") int staleMinutes,
+                           @Value("${ragkb.worker.max-attempts:3}") int maxAttempts) {
         this.jdbc = jdbc;
         this.storage = storage;
         this.embedding = embedding;
         this.audit = audit;
         this.tx = tx;
         this.scheduled = scheduled;
+        this.staleMinutes = staleMinutes;
+        this.maxAttempts = maxAttempts;
     }
 
     /** 生产每 2 秒扫一次；测试通过 ragkb.worker.scheduled=false 关掉。 */
@@ -51,11 +59,32 @@ public class IngestionWorker {
         if (!scheduled) {
             return;
         }
+        recoverStale();
         for (int i = 0; i < 5; i++) {          // 单次最多处理 5 篇，避免长时间占用线程
             if (!processOne()) {
                 return;
             }
         }
+    }
+
+    /**
+     * 崩溃恢复：把长时间停在 processing 的文档重置。
+     *
+     * - 未超尝试上限：回到 pending，等下一轮重试；
+     * - 已超上限：置 failed（死信），不再自动重试，避免毒消息反复占用 worker。
+     *
+     * @return 被重置的文档数
+     */
+    public int recoverStale() {
+        return jdbc.update("""
+                UPDATE ragkb.doc
+                   SET status = CASE WHEN attempts + 1 >= ? THEN 'failed' ELSE 'pending' END,
+                       attempts = attempts + 1,
+                       processing_started_at = NULL,
+                       failed_reason = CASE WHEN attempts + 1 >= ? THEN 'stale processing, attempts exhausted' ELSE failed_reason END
+                 WHERE status = 'processing'
+                   AND (processing_started_at IS NULL OR processing_started_at < now() - make_interval(mins => ?))""",
+                maxAttempts, maxAttempts, staleMinutes);
     }
 
     /**
@@ -65,7 +94,7 @@ public class IngestionWorker {
      */
     public boolean processOne() {
         List<String> claimed = jdbc.queryForList("""
-                UPDATE ragkb.doc SET status = 'processing'
+                UPDATE ragkb.doc SET status = 'processing', processing_started_at = now()
                 WHERE doc_id = (SELECT doc_id FROM ragkb.doc WHERE status = 'pending'
                                 ORDER BY created_at LIMIT 1)
                   AND status = 'pending'
@@ -128,14 +157,22 @@ public class IngestionWorker {
         return all;
     }
 
-    /** 失败落库：状态 failed + 原因，并清掉可能写入的块（本实现写入在最后，通常为空）。 */
+    /**
+     * 失败落库：先清块（避免半篇），再按尝试次数决定回到 pending 还是 failed。
+     *
+     * 这样"临时故障"不会一次就判死，"毒消息"也不会无限重试。
+     */
     private void fail(String docId, String reason) {
+        Integer attempts = jdbc.queryForObject("SELECT attempts FROM ragkb.doc WHERE doc_id=?", Integer.class, docId);
+        int next = (attempts == null ? 0 : attempts) + 1;
+        String status = next >= maxAttempts ? "failed" : "pending";
+        String msg = reason == null ? "unknown" : reason.substring(0, Math.min(200, reason.length()));
         tx.executeWithoutResult(s -> {
             jdbc.update("DELETE FROM ragkb.chunks WHERE doc_id = ?", docId);
-            jdbc.update("UPDATE ragkb.doc SET status='failed', failed_reason=? WHERE doc_id=?",
-                    reason == null ? "unknown" : reason.substring(0, Math.min(200, reason.length())), docId);
+            jdbc.update("UPDATE ragkb.doc SET status=?, attempts=?, failed_reason=?, processing_started_at=NULL WHERE doc_id=?",
+                    status, next, msg, docId);
         });
-        audit.append("system", "ingest", docId, "failed");
+        audit.append("system", "ingest", docId, "failed attempts=" + next + " status=" + status);
     }
 
     /** pgvector 字面量："[0.1,0.2,...]"；保留 7 位小数足够。 */

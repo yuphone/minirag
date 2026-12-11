@@ -31,3 +31,6 @@ ragkb:
   bailian:
     base: ""
     key: ""
+  cleanup:
+    # 测试里 0 小时，孤儿文件立刻可清
+    retention-hours: 0

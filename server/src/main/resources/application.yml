@@ -23,3 +23,21 @@ spring:
 logging:
   level:
     root: INFO
+
+# 业务配置：与 requirements / ADR 对齐；密钥仍只从环境变量注入
+ragkb:
+  upload:
+    # requirements 口径：单文件 2MB；流式落盘，不整读内存
+    max-bytes: 2097152
+  storage:
+    dir: ${RAGKB_STORAGE_DIR:./data/uploads}
+  worker:
+    scheduled: true
+    delay-ms: 2000
+    # processing 超过该时长视为崩溃遗留，重置回 pending
+    stale-minutes: 10
+    # 单篇最多尝试次数，超过进 failed（死信），不再自动重试
+    max-attempts: 3
+  cleanup:
+    # 孤儿文件（库里没有对应 doc）保留时长，之后清理
+    retention-hours: 24

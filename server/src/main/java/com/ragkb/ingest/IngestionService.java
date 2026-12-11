@@ -80,9 +80,11 @@ public class IngestionService {
             return ResponseEntity.badRequest().body(Map.of("accepted", false, "reason", "暂只支持 txt/md"));
         }
         String docId = UUID.randomUUID().toString();
+        String vis = "external".equals(visibility) ? "external" : "internal";
         StorageService.Saved saved = storage.save(file, docId, ext);
+        // 去重键 = content_hash + visibility：同内容不同可见性必须各存一份
         List<Map<String, Object>> dup = jdbc.queryForList(
-                "SELECT doc_id FROM ragkb.doc WHERE content_hash = ?", saved.sha256());
+                "SELECT doc_id FROM ragkb.doc WHERE content_hash = ? AND visibility = ?", saved.sha256(), vis);
         if (!dup.isEmpty()) {
             storage.delete(saved.path().toString());
             String existing = (String) dup.get(0).get("doc_id");
@@ -93,7 +95,7 @@ public class IngestionService {
                 INSERT INTO ragkb.doc(doc_id,title,visibility,published,content_hash,status,
                                       size_bytes,original_name,storage_path,created_at)
                 VALUES (?,?,?,FALSE,?,'pending',?,?,?,now())""",
-                docId, name, "external".equals(visibility) ? "external" : "internal",
+                docId, name, vis,
                 saved.sha256(), file.getSize(), name, saved.path().toString());
         // 上传者默认可读自己上传的资料；发布仍由 admin 决定
         Long uid = (Long) req.getAttribute("uid");
