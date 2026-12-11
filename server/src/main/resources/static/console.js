@@ -202,6 +202,11 @@
             text = '资料中没有可支撑该问题的内容。';
             box.textContent = text;
             fb.hidden = true;
+          } else if (name === 'unavailable') {
+            // 已收到部分 token 后上游失败：保留已显示内容并明确标记未完成，不启用反馈
+            text = text + '\n\n[回答未完成：服务异常，请稍后重试]';
+            box.textContent = text;
+            fb.hidden = true;
           } else if (name === 'citations') {
             cites.textContent = '';
             (data.items || []).forEach((c) => {
@@ -214,7 +219,7 @@
           } else if (name === 'done') {
             answerId = data.answerId;
             state.hidden = true;               // 校验结束，允许反馈
-            fb.hidden = data.citationCheck === 'refused';
+            fb.hidden = data.citationCheck === 'refused' || data.citationCheck === 'unavailable';
           }
         });
       } catch (_) {

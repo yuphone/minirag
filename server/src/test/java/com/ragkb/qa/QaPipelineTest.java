@@ -58,6 +58,8 @@ class QaPipelineTest {
     private static final AtomicLong TOKEN_DELAY_MS = new AtomicLong(0);
     /** 重排是否失败（用于降级测试）。 */
     private static final AtomicBoolean RERANK_FAILS = new AtomicBoolean(false);
+    /** 假 LLM 是否在发出第一个 token 后抛错（用于流中断测试）。 */
+    private static final AtomicBoolean FAIL_AFTER_TOKEN = new AtomicBoolean(false);
 
     @TestConfiguration
     static class Fakes {
@@ -100,7 +102,8 @@ class QaPipelineTest {
             return new LlmClient() {
                 @Override
                 public String stream(List<Map<String, String>> messages, int maxTokens,
-                                     AtomicBoolean cancelled, Consumer<String> onToken) {
+                                     AtomicBoolean cancelled, Consumer<String> onToken)
+                        throws LlmClient.LlmException {
                     LLM_CALLS.incrementAndGet();
                     String answer;
                     synchronized (SCRIPT) {
@@ -112,6 +115,9 @@ class QaPipelineTest {
                             return "qwen-plus";
                         }
                         onToken.accept(piece);
+                        if (FAIL_AFTER_TOKEN.get()) {
+                            throw new LlmClient.LlmException("fake stream broken", null);
+                        }
                         if (TOKEN_DELAY_MS.get() > 0) {
                             try {
                                 Thread.sleep(TOKEN_DELAY_MS.get());
@@ -179,6 +185,7 @@ class QaPipelineTest {
         LLM_CALLS.set(0);
         TOKEN_DELAY_MS.set(0);
         RERANK_FAILS.set(false);
+        FAIL_AFTER_TOKEN.set(false);
         SCRIPT.clear();
     }
 
@@ -288,6 +295,23 @@ class QaPipelineTest {
         assertThat(sink.names).doesNotContain("citations");
         assertThat(sink.first("done")).contains("refused");
         assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("refused");
+    }
+
+    /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */
+    @Test
+    void failureAfterFirstTokenIsUnavailableNotRefusal() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("半截回答 [ext-doc#0]");
+        FAIL_AFTER_TOKEN.set(true);
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.names).contains("unavailable");
+        assertThat(sink.names).doesNotContain("refusal", "citations");
+        assertThat(sink.first("unavailable")).contains("\"partial\":true");
+        assertThat(sink.first("done")).contains("unavailable");
+        assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("unavailable");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM ragkb.audit_log WHERE action='unavailable'", Integer.class)).isEqualTo(1);
     }
 
     /** 兜底拒答：模型没给标记但开头说"无法回答"，同样不得挂引用。 */

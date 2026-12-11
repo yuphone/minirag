@@ -171,9 +171,38 @@ public class QaService {
                     t0, degraded, "passed", retrievalMs, rerankMs, firstMs, topScore);
         } catch (LlmClient.LlmException e) {
             log.warn("llm failed: {}", e.getMessage());
-            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
-                    retrievalMs, rerankMs, degraded, topScore);
+            if (firstTokenAt.get() >= 0 || full.length() > 0) {
+                // 已下发 token 后失败：这是基础设施失败，不能伪装成“无答案拒答”，
+                // 否则会把失败计入拒答准确率，也会让前端把半截答案当完整回答。
+                unavailable(sink, answerId, userId, username, question, full.toString(), t0,
+                        retrievalMs, rerankMs, degraded, topScore, e.getMessage());
+            } else {
+                refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
+                        retrievalMs, rerankMs, degraded, topScore);
+            }
         }
+    }
+
+    /** 已出 token 后的上游失败：发 unavailable(partial=true)，保留半截答案但不挂引用、禁用反馈。 */
+    private void unavailable(EventSink sink, String answerId, long userId, String username,
+                             String question, String partialAnswer, long t0,
+                             long retrievalMs, long rerankMs, boolean degraded, double topScore, String detail) {
+        send(sink, "unavailable", Map.of("reason", "upstream_failure", "partial", true));
+        save(answerId, userId, question, partialAnswer, List.of(), "none",
+                (int) (System.currentTimeMillis() - t0), "unavailable", degraded);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("answerId", answerId);
+        payload.put("model", "none");
+        payload.put("citationCheck", "unavailable");
+        payload.put("timings", timings(t0, retrievalMs, rerankMs, -1, degraded));
+        if (exposeCandidates) {
+            payload.put("retrieval", Map.of("candidates", List.of(), "reranked", List.of(),
+                    "topScore", topScore));
+        }
+        send(sink, "done", payload);
+        sink.complete();
+        audit.append(username, "query", question, "unavailable");
+        audit.append(username, "unavailable", answerId, detail == null ? "-" : detail);
     }
 
     /** 生成完成后的校验与落库；越界则重答一次（correction）或拒答。 */
