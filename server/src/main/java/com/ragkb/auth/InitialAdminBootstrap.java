@@ -33,6 +33,8 @@ public class InitialAdminBootstrap implements ApplicationRunner {
 
     private final JdbcTemplate jdbc;
     private final boolean enabled;
+    /** 是否允许在未提供口令时生成随机口令；生产应为 false。 */
+    private final boolean allowRandom;
     private final String username;
     private final String password;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -40,10 +42,12 @@ public class InitialAdminBootstrap implements ApplicationRunner {
 
     public InitialAdminBootstrap(JdbcTemplate jdbc,
                                  @Value("${ragkb.bootstrap.enabled:true}") boolean enabled,
+                                 @Value("${ragkb.bootstrap.allow-random:true}") boolean allowRandom,
                                  @Value("${ragkb.bootstrap.username:ops_admin}") String username,
                                  @Value("${ragkb.bootstrap.password:}") String password) {
         this.jdbc = jdbc;
         this.enabled = enabled;
+        this.allowRandom = allowRandom;
         this.username = username;
         this.password = password;
     }
@@ -56,18 +60,25 @@ public class InitialAdminBootstrap implements ApplicationRunner {
         if (hasAdmin()) {
             return;
         }
-        String generated = createInitialAdmin();
-        if (generated != null) {
-            if (password == null || password.isBlank()) {
-                log.warn("已创建首个管理员 [{}]，一次性口令：{}（首次登录必须改密）", username, generated);
-            } else {
-                log.warn("已创建首个管理员 [{}]，口令来自 RAGKB_INITIAL_ADMIN_PASSWORD（首次登录必须改密）", username);
-            }
+        String used = createInitialAdmin();
+        if (used == null) {
+            return;
+        }
+        if (password == null || password.isBlank()) {
+            // 随机口令只写一次到标准输出，不经过 logging 框架（避免进持久化日志）
+            System.out.println("============================================================");
+            System.out.println(" 首次启动：已创建管理员 " + username);
+            System.out.println(" 一次性口令：" + used);
+            System.out.println(" 首次登录必须改密，请立即记录后清除终端输出");
+            System.out.println("============================================================");
+            System.out.flush();
+        } else {
+            log.warn("已创建首个管理员 [{}]，口令来自 RAGKB_INITIAL_ADMIN_PASSWORD（首次登录必须改密）", username);
         }
     }
 
     /**
-     * 创建初始管理员；返回最终使用的口令，便于测试与一次性日志。
+     * 创建初始管理员；返回最终使用的口令，便于测试与一次性输出。
      *
      * @return 口令；已有 admin 时返回 null
      */
@@ -76,7 +87,12 @@ public class InitialAdminBootstrap implements ApplicationRunner {
         if (hasAdmin()) {
             return null;
         }
-        String pwd = password == null || password.isBlank() ? randomPassword() : password;
+        boolean generated = password == null || password.isBlank();
+        if (generated && !allowRandom) {
+            throw new IllegalStateException(
+                    "生产环境必须设置 RAGKB_INITIAL_ADMIN_PASSWORD，且不得自动生成或打印口令");
+        }
+        String pwd = generated ? randomPassword() : password;
         if (pwd.length() < 10) {
             throw new IllegalStateException("RAGKB_INITIAL_ADMIN_PASSWORD 至少 10 位");
         }

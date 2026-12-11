@@ -3,3 +3,4 @@
 !.env.example
 target/
 data/
+eval/.admin-cred

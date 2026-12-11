@@ -291,7 +291,11 @@ class AuthHardeningTest {
     @Test
     void bootstrapCreatesInitialAdminOnlyOnce() throws Exception {
         jdbc.update("DELETE FROM ragkb.app_user WHERE role = 'admin'");
-        InitialAdminBootstrap boot = new InitialAdminBootstrap(jdbc, true, "boot_admin", "");
+        InitialAdminBootstrap prod = new InitialAdminBootstrap(jdbc, true, false, "boot_admin", "");
+        assertThatThrownBy(prod::createInitialAdmin).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("RAGKB_INITIAL_ADMIN_PASSWORD");
+
+        InitialAdminBootstrap boot = new InitialAdminBootstrap(jdbc, true, true, "boot_admin", "");
 
         String password = boot.createInitialAdmin();
         assertThat(password).isNotNull().hasSizeGreaterThanOrEqualTo(24);

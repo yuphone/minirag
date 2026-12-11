@@ -76,9 +76,10 @@ ragkb:
     enabled: ${SMOKE_GUARD_ENABLED:true}
     usernames: admin_smoke,internal_smoke,customer_smoke
   bootstrap:
-    # 库中没有任何 admin 时创建首个管理员，首次登录强制改密；
-    # 不提供口令则生成随机口令并在启动日志打印一次
+    # 库中没有任何 admin 时创建首个管理员，首次登录强制改密
     enabled: ${RAGKB_BOOTSTRAP_ENABLED:true}
+    # 生产必须 false：未设置口令时拒绝启动，不自动生成、不打印
+    allow-random: ${RAGKB_BOOTSTRAP_ALLOW_RANDOM:true}
     username: ${RAGKB_INITIAL_ADMIN_USERNAME:ops_admin}
     password: ${RAGKB_INITIAL_ADMIN_PASSWORD:}
   worker:
@@ -88,6 +89,9 @@ ragkb:
     stale-minutes: 10
     # 单篇最多尝试次数，超过进 failed（死信），不再自动重试
     max-attempts: 3
+  eval:
+    # 仅评测环境开启：done 事件附带候选/重排文档 id，用于 recall 与 MRR
+    expose-candidates: ${EVAL_EXPOSE_CANDIDATES:false}
   cleanup:
     # 孤儿文件（库里没有对应 doc）保留时长，之后清理
     retention-hours: 24

@@ -19,11 +19,15 @@
 - **THEN** 每项指标给出分母、分子与百分比，correction 率以"重答次数 / 全部回答数"计算
 
 ### Requirement: 三段耗时
-评测 SHALL 分别统计检索、重排、LLM 首字三段耗时，并给出 P50 与 P95；SHALL NOT 只用总耗时代替首字延迟。
+评测 SHALL 分别统计检索、重排、LLM 首字三段耗时，并给出 P50 与 P95；用户侧 TTFT SHALL 定义为 `retrievalMs + rerankMs + firstTokenMs`，LLM 首字单独报告但 SHALL NOT 单独与 3 秒阈值比较。
 
 #### Scenario: 首字延迟
 - **WHEN** 汇总一次评测运行
-- **THEN** 报告中 `retrievalMs`、`rerankMs`、`firstTokenMs` 各有一组 P50/P95
+- **THEN** 报告中 `retrievalMs`、`rerankMs`、`firstTokenMs` 各有一组 P50/P95，并另给出 user TTFT 与 LLM TTFT 两组 P50/P95
+
+#### Scenario: 阈值比较
+- **WHEN** 判断 TTFT 是否达标
+- **THEN** 只比较 user TTFT P95 与 3 秒，不拿 LLM 段单独比较
 
 ### Requirement: 阈值与报告
 评测 SHALL 输出到 `docs/eval/YYYY-MM-DD.md`；recall@3 SHALL ≥ 0.7，单用户 TTFT P95 SHALL ≤ 3 秒；correction 率超过 5% SHALL 标记为"需复核"。未达阈值 SHALL 在报告中显式标红。

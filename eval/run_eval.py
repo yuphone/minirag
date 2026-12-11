@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""北极星评测脚本：独立库 + HTTP 真实 API + 三段耗时。
+
+用法（先启动 ragkb_eval 上的服务）：
+  EVAL_ADMIN_PASSWORD=... python3 eval/run_eval.py --seed --out docs/eval/2026-12-11.md
+  python3 eval/run_eval.py --limit 5          # CI/冒烟
+
+只依赖标准库 + 本机 docker（用于 psql 与建库）；不直接调用 spike 脚本。
+"""
+import argparse
+import base64
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from http.cookiejar import CookieJar
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV = {}
+CRED = ROOT / "eval" / ".admin-cred"
+
+
+def load_env():
+    """读取仓库根目录 .env（仅本地运行；CI 用环境变量）。"""
+    p = ROOT / ".env"
+    if not p.exists():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        ENV.setdefault(k.strip(), v.strip())
+
+
+def env(key, default=""):
+    return os.environ.get(key) or ENV.get(key, default)
+
+
+def psql(sql, db):
+    """通过本机 docker 里的 pg-rag 执行 SQL。"""
+    container = env("EVAL_PG_CONTAINER", "pg-rag")
+    user = env("EVAL_PG_USER", "ragkb")
+    proc = subprocess.run(
+        ["docker", "exec", "-i", container, "psql", "-U", user, "-d", db, "-v", "ON_ERROR_STOP=1"],
+        input=sql.encode("utf-8"), capture_output=True)
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stderr.decode("utf-8", "replace"))
+        raise SystemExit("psql failed")
+
+
+def sql_quote(text):
+    return "'" + text.replace("'", "''") + "'"
+
+
+def embed(texts):
+    """调用真实嵌入接口，按 10 条一批。"""
+    base = env("BAILIAN_BASE_URL").rstrip("/")
+    key = env("BAILIAN_API_KEY")
+    model = env("EMBEDDING_MODEL_ID", "text-embedding-v4")
+    if not base or not key:
+        raise SystemExit("缺少 BAILIAN_BASE_URL / BAILIAN_API_KEY")
+    out = []
+    for i in range(0, len(texts), 10):
+        batch = texts[i:i + 10]
+        body = json.dumps({"model": model, "input": batch, "dimensions": 1024}).encode()
+        req = urllib.request.Request(base + "/embeddings", data=body, method="POST",
+                                     headers={"Authorization": "Bearer " + key,
+                                              "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read().decode())
+        out.extend(item["embedding"] for item in data["data"])
+    if len(out) != len(texts):
+        raise SystemExit("嵌入数量不匹配")
+    return out
+
+
+def seed(db):
+    """清空并写入固定 docId 的合成语料；切片向量来自真实嵌入接口。"""
+    corpus = json.loads((ROOT / "eval" / "corpus.json").read_text(encoding="utf-8"))
+    chunks = []
+    for doc in corpus["docs"]:
+        for seq, para in enumerate(doc["paragraphs"]):
+            chunks.append((doc["docId"], seq, para))
+    vectors = embed([c[2] for c in chunks])
+
+    lines = ["BEGIN;",
+             "DELETE FROM ragkb.doc WHERE doc_id LIKE 'syn-%';"]
+    for doc in corpus["docs"]:
+        lines.append(
+            "INSERT INTO ragkb.doc(doc_id,title,visibility,published,status,original_name) "
+            f"VALUES ({sql_quote(doc['docId'])},{sql_quote(doc['title'])},'internal',FALSE,'ready','synthetic');")
+    for (doc_id, seq, text), vec in zip(chunks, vectors):
+        literal = "[" + ",".join(f"{x:.7f}" for x in vec) + "]"
+        lines.append(
+            "INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES "
+            f"({sql_quote(doc_id)},{seq},{sql_quote(text)},'{literal}'::vector);")
+    admin = env("EVAL_ADMIN_USER", "ops_admin")
+    lines.append(
+        "INSERT INTO ragkb.doc_acl(doc_id,user_id) "
+        f"SELECT doc_id,(SELECT id FROM ragkb.app_user WHERE username={sql_quote(admin)}) "
+        "FROM ragkb.doc WHERE doc_id LIKE 'syn-%' ON CONFLICT DO NOTHING;")
+    lines.append("COMMIT;")
+    psql("\n".join(lines), db)
+    print(f"seeded {len(corpus['docs'])} docs / {len(chunks)} chunks")
+
+
+class Client:
+    """极简 HTTP 客户端：cookie + CSRF。"""
+
+    def __init__(self, base):
+        self.base = base.rstrip("/")
+        self.jar = CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+
+    def cookie(self, name):
+        for c in self.jar:
+            if c.name == name:
+                return c.value
+        return ""
+
+    def json(self, path, payload=None, method="GET", timeout=60):
+        data = None if payload is None else json.dumps(payload).encode()
+        req = urllib.request.Request(self.base + path, data=data, method=method,
+                                     headers={"Content-Type": "application/json"})
+        if method != "GET":
+            req.add_header("X-XSRF-TOKEN", self.cookie("XSRF-TOKEN"))
+        try:
+            with self.opener.open(req, timeout=timeout) as resp:
+                body = resp.read().decode()
+                return resp.status, (json.loads(body) if body else {})
+        except urllib.error.HTTPError as e:
+            body = e.read().decode()
+            return e.code, (json.loads(body) if body else {})
+
+    def login(self, user, password):
+        status, body = self.json("/api/v1/auth/login", {"username": user, "password": password}, "POST")
+        if status != 200:
+            raise SystemExit(f"登录失败 HTTP {status}: {body}")
+        return body
+
+    def change_password(self, current, new):
+        status, body = self.json("/api/v1/auth/password",
+                                 {"currentPassword": current, "newPassword": new}, "POST")
+        if status != 200:
+            raise SystemExit(f"改密失败 HTTP {status}: {body}")
+
+    def ask(self, question):
+        """POST SSE，返回事件列表与墙钟耗时。"""
+        req = urllib.request.Request(
+            self.base + "/api/v1/ask/stream",
+            data=json.dumps({"question": question}).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json", "X-XSRF-TOKEN": self.cookie("XSRF-TOKEN")})
+        events = []
+        started = time.time()
+        with self.opener.open(req, timeout=120) as resp:
+            name = "message"
+            for raw in resp:
+                line = raw.decode("utf-8").rstrip("\r\n")
+                if line.startswith("event:"):
+                    name = line[6:].strip()
+                elif line.startswith("data:"):
+                    payload = line[5:]
+                    if payload.startswith(" "):
+                        payload = payload[1:]
+                    try:
+                        events.append((name, json.loads(payload)))
+                    except json.JSONDecodeError:
+                        pass
+                elif not line:
+                    name = "message"
+        return events, int((time.time() - started) * 1000)
+
+
+def parse_answer(events):
+    answer, refused, corrected = "", False, False
+    citations, done = [], {}
+    for name, data in events:
+        if name == "token":
+            answer += data.get("text", "")
+        elif name == "correction":
+            corrected = True
+            answer = data.get("answer", answer)
+        elif name == "refusal":
+            refused = True
+        elif name == "citations":
+            citations = data.get("items", [])
+        elif name == "done":
+            done = data
+    return {"answer": answer, "refused": refused or done.get("citationCheck") == "refused",
+            "corrected": corrected, "citations": citations, "done": done}
+
+
+def pct(values, p):
+    if not values:
+        return None
+    ordered = sorted(values)
+    idx = max(0, min(len(ordered) - 1, int(-(-len(ordered) * p // 100)) - 1))
+    return ordered[idx]
+
+
+def corpus_docs():
+    """语料篇数，报告里用于提醒合成集规模。"""
+    return json.loads((ROOT / "eval" / "corpus.json").read_text(encoding="utf-8"))["docs"]
+
+
+def run(base, db, limit, out_path):
+    questions = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))["questions"]
+    if limit:
+        questions = questions[:limit]
+
+    client = Client(base)
+    admin_user = env("EVAL_ADMIN_USER", "ops_admin")
+    initial = env("EVAL_ADMIN_PASSWORD")
+    if not initial:
+        raise SystemExit("缺少 EVAL_ADMIN_PASSWORD（与启动时的 RAGKB_INITIAL_ADMIN_PASSWORD 一致）")
+    try:
+        body = client.login(admin_user, initial)
+    except SystemExit:
+        # 首跑已改过密时，用本地一次性凭据继续（该文件被 .gitignore 忽略）
+        if not CRED.exists():
+            raise
+        body = client.login(admin_user, CRED.read_text(encoding="utf-8").strip())
+    if body.get("mustChangePassword"):
+        new_password = "Eval" + base64.urlsafe_b64encode(os.urandom(12)).decode().rstrip("=") + "#1"
+        client.change_password(initial, new_password)
+        CRED.write_text(new_password, encoding="utf-8")
+        os.chmod(CRED, 0o600)
+        print("initial admin password rotated for eval session")
+
+    rows = []
+    for q in questions:
+        events, wall_ms = client.ask(q["question"])
+        parsed = parse_answer(events)
+        timings = parsed["done"].get("timings") or {}
+        retrieval = parsed["done"].get("retrieval") or {}
+        gold = q["goldDocs"]
+        candidates = retrieval.get("candidates") or []
+        reranked = retrieval.get("reranked") or []
+        cited = [c.get("docId") for c in parsed["citations"]]
+        rank = next((i + 1 for i, d in enumerate(reranked[:3]) if d in gold), None)
+        cited_rank = next((i + 1 for i, d in enumerate(cited[:3]) if d in gold), None)
+        rows.append({
+            "id": q["id"], "type": q["type"], "question": q["question"], "gold": gold,
+            "candidates": candidates, "reranked": reranked, "citations": cited,
+            "refused": parsed["refused"], "citationCheck": parsed["done"].get("citationCheck", "none"),
+            "corrected": parsed["corrected"], "timings": timings, "wallMs": wall_ms,
+            "answer": parsed["answer"],
+            "hit20": bool(gold) and any(d in candidates for d in gold),
+            "hit3": bool(gold) and (rank is not None or cited_rank is not None),
+            "mrr3": (1.0 / (rank or cited_rank)) if (rank or cited_rank) else 0.0,
+        })
+        if len(rows) % 10 == 0:
+            print(f"  {len(rows)}/{len(questions)}")
+
+    write_report(rows, out_path, base, db)
+    raw_path = out_path.with_suffix(".raw.json")
+    raw_path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"report: {out_path}\nraw: {raw_path}")
+
+
+def write_report(rows, out_path, base, db):
+    single = [r for r in rows if r["type"] == "single"]
+    cross = [r for r in rows if r["type"] == "cross"]
+    noans = [r for r in rows if r["type"] == "no_answer"]
+    answerable = single + cross
+
+    def recall(group, key):
+        return (sum(1 for r in group if r[key]) / len(group)) if group else 0.0
+
+    def mrr(group):
+        return (sum(r["mrr3"] for r in group) / len(group)) if group else 0.0
+
+    refused_correct = sum(1 for r in noans if r["refused"]) + sum(1 for r in answerable if not r["refused"])
+    refusal_acc = refused_correct / len(rows) if rows else 0.0
+    noans_refused = sum(1 for r in noans if r["refused"])
+    noans_rate = noans_refused / len(noans) if noans else 0.0
+    checks = {}
+    for r in rows:
+        checks[r["citationCheck"]] = checks.get(r["citationCheck"], 0) + 1
+    corrected = sum(1 for r in rows if r["citationCheck"] == "retried")
+    correction_rate = corrected / len(rows) if rows else 0.0
+
+    def vals(key):
+        return [r["timings"].get(key) for r in rows
+                if isinstance(r["timings"].get(key), int) and r["timings"].get(key) >= 0]
+
+    user_ttft = [r["timings"].get("retrievalMs", 0) + r["timings"].get("rerankMs", 0)
+                 + r["timings"].get("firstTokenMs", 0) for r in rows
+                 if r["timings"].get("firstTokenMs", -1) >= 0]
+    llm_ttft = vals("firstTokenMs")
+    retrieval = vals("retrievalMs")
+    rerank = vals("rerankMs")
+
+    r3 = recall(answerable, "hit3")
+    verdict_recall = "通过" if r3 >= 0.7 else "**不通过**"
+    verdict_refusal = "通过" if noans and noans_rate == 1.0 else "**不通过**"
+    p95_user = pct(user_ttft, 95)
+    verdict_ttft = "通过" if p95_user is not None and p95_user <= 3000 else "**不通过**"
+    verdict_corr = "需复核" if correction_rate > 0.05 else "通过"
+    misses = [r for r in answerable if not r["hit3"]]
+    degraded = sum(1 for r in rows if r["timings"].get("degraded"))
+
+    def table(group):
+        lines = ["| 指标 | 值 |", "| --- | --- |"]
+        lines.append(f"| 题数 | {len(group)} |")
+        lines.append(f"| recall@20 | {recall(group, 'hit20'):.3f} |")
+        lines.append(f"| recall@3 | {recall(group, 'hit3'):.3f} |")
+        lines.append(f"| MRR@3 | {mrr(group):.3f} |")
+        return "\n".join(lines)
+
+    md = f"""# 评测报告（{time.strftime('%Y-%m-%d')}）
+
+> **合成语料 / 非 B9 证据**：题集与资料均为合成，仅用于建立基线与回归；不得用于对外宣称或 B9 上线依据。
+> 运行方式：HTTP 打真实 API（登录 + CSRF + SSE），独立库 `{db}`，顺序执行，模型与接口见下。
+
+## 运行环境
+
+- Base URL：`{base}`
+- 生成模型：`{env('LLM_MODEL_ID', 'qwen-plus')}`；嵌入：`{env('EMBEDDING_MODEL_ID', 'text-embedding-v4')}`；重排：`{env('RERANK_MODEL_ID', 'gte-rerank-v2')}`
+- 样本：{len(rows)} 题（single {len(single)} / cross {len(cross)} / no_answer {len(noans)}）
+- 重排降级：{degraded} 题
+- 用户侧 TTFT = retrievalMs + rerankMs + firstTokenMs；LLM TTFT 只是生成段，**不单独与 3s 比较**
+
+## 总体
+
+| 指标 | 值 | 阈值 | 结论 |
+| --- | --- | --- | --- |
+| recall@20（可答题） | {recall(answerable, 'hit20'):.3f} | — | — |
+| recall@3（可答题） | {r3:.3f} | ≥ 0.70 | {verdict_recall} |
+| MRR@3（可答题） | {mrr(answerable):.3f} | — | — |
+| 拒答准确率（全量） | {refusal_acc:.3f} | — | — |
+| no_answer 正确拒答率 | {noans_rate:.3f} | 5/5 | {verdict_refusal} |
+| correction 率 | {correction_rate:.3f} | ≤ 5% | {verdict_corr} |
+| user TTFT P50 / P95 | {pct(user_ttft, 50)} / {p95_user} ms | P95 ≤ 3000 | {verdict_ttft} |
+| LLM TTFT P50 / P95 | {pct(llm_ttft, 50)} / {pct(llm_ttft, 95)} ms | 仅参考 | — |
+
+### 分段耗时（ms）
+
+| 段 | P50 | P95 |
+| --- | --- | --- |
+| 检索 retrievalMs | {pct(retrieval, 50)} | {pct(retrieval, 95)} |
+| 重排 rerankMs | {pct(rerank, 50)} | {pct(rerank, 95)} |
+| LLM 首字 firstTokenMs | {pct(llm_ttft, 50)} | {pct(llm_ttft, 95)} |
+
+## 分类型
+
+### single
+
+{table(single)}
+
+### cross
+
+{table(cross)}
+
+### no_answer
+
+| 指标 | 值 |
+| --- | --- |
+| 题数 | {len(noans)} |
+| 正确拒答 | {noans_refused} |
+
+## citation_check 分布
+
+| 值 | 题数 |
+| --- | --- |
+""" + "\n".join(f"| {k} | {v} |" for k, v in sorted(checks.items())) + f"""
+
+## 未命中（recall@3）
+
+""" + ("\n".join(f"- `{r['id']}` {r['question']} → gold {r['gold']}；reranked {r['reranked']}" for r in misses)
+       if misses else "无") + f"""
+
+## 失败与异常
+
+""" + ("\n".join(f"- `{r['id']}` 可答题被误拒答" for r in answerable if r["refused"])
+       or "- 可答题无误拒答") + "\n" + ("\n".join(
+           f"- `{r['id']}` 无答案题未触发拒答事件（citationCheck={r['citationCheck']}，"
+           f"回答开头：{r['answer'][:40]}…）" for r in noans if not r["refused"])
+       or "- 无答案题全部触发拒答") + f"""
+
+## 发现
+
+1. **拒答只由“检索为空”触发**：{len(noans) - noans_refused}/{len(noans)} 道无答案题召回到了不相关文档，模型文字上写了“无法回答”，但系统没有下发 `refusal`，前端会把它当正常回答展示并附带引用。需要增加相关性阈值或语义拒答判定，否则无法满足“资料不足时明确拒答”的体验口径。
+2. **合成语料只有 {len(corpus_docs())} 篇、每篇 2 段且关键词密集**，recall@3=1.000 明显偏乐观；该数值只用于回归，不是真实检索能力。
+3. correction 率 {correction_rate:.3f}：本轮无越界引用；citation_check 全为 passed 不代表“引用一定支持结论”，语义蕴含仍属未覆盖项。
+
+## 复现
+
+```bash
+# 1) 独立库（不碰开发库）
+docker exec pg-rag psql -U ragkb -d postgres -c "CREATE DATABASE ragkb_eval;"
+# 2) 起服务：指向评测库，打开候选回传
+DB_URL=jdbc:postgresql://127.0.0.1:5432/ragkb_eval \\
+RAGKB_BOOTSTRAP_ALLOW_RANDOM=false RAGKB_INITIAL_ADMIN_PASSWORD='<临时强口令>' \\
+EVAL_EXPOSE_CANDIDATES=true java -jar server/target/ragkb-server-0.1.0-SNAPSHOT.jar
+# 3) 播种 + 全量
+EVAL_ADMIN_PASSWORD='<同上>' python3 eval/run_eval.py --seed --out docs/eval/$(date +%F).md
+# 4) 跑完删库，避免污染
+docker exec pg-rag psql -U ragkb -d postgres -c "DROP DATABASE IF EXISTS ragkb_eval WITH (FORCE);"
+```
+
+> 结论：本报告只证明当前合成集表现；B9 前必须用真实语料重跑，并另行完成 2C2G/并发验证。
+"""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(md, encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base-url", default=os.environ.get("EVAL_BASE_URL", "http://127.0.0.1:8080"))
+    ap.add_argument("--db", default=os.environ.get("EVAL_DB", "ragkb_eval"))
+    ap.add_argument("--seed", action="store_true")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--report-only", action="store_true",
+                    help="不重跑，只按已有 <out>.raw.json 重新生成报告")
+    ap.add_argument("--out", default=str(ROOT / "docs" / "eval" / f"{time.strftime('%Y-%m-%d')}.md"))
+    args = ap.parse_args()
+    load_env()
+    if args.report_only:
+        out = Path(args.out)
+        raw = out.with_suffix(".raw.json")
+        write_report(json.loads(raw.read_text(encoding="utf-8")), out, "(from raw)", args.db)
+        print(f"report rebuilt: {out}")
+        return
+    if args.seed:
+        seed(args.db)
+    run(args.base_url, args.db, args.limit, Path(args.out))
+
+
+if __name__ == "__main__":
+    main()

@@ -169,7 +169,8 @@ DROP TABLE chunks;
 仓库与文档都不放任何默认口令。库中没有任何 `admin` 时，应用启动会创建首个管理员：
 
 - 提供 `RAGKB_INITIAL_ADMIN_PASSWORD`：用它创建（至少 10 位），不再打印口令；
-- 未提供：生成 24 字节随机口令，并在启动日志里打印一次，仅此一次；
+- 未提供且 `RAGKB_BOOTSTRAP_ALLOW_RANDOM=true`：生成 24 字节随机口令，只写一次到标准输出（不经日志框架）；
+- 生产必须设置 `RAGKB_BOOTSTRAP_ALLOW_RANDOM=false` 并提供环境变量口令，否则拒绝启动；
 - 两种情况都带 `must_change_pw=true`，首次登录只能改密或登出，改密后旧会话全部失效。
 
 用户名可用 `RAGKB_INITIAL_ADMIN_USERNAME` 覆盖（默认 `ops_admin`）。之后的开通/停用/删除/解锁都走 `POST /api/v1/admin/users` 等接口。

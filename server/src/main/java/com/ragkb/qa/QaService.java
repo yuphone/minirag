@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -51,16 +52,20 @@ public class QaService {
     private final CitationGuard guard;
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    /** 是否在 done 中回传候选与重排文档 id；仅评测环境开启，默认关闭。 */
+    private final boolean exposeCandidates;
     private final ObjectMapper om = new ObjectMapper();
 
     public QaService(RetrievalService retrieval, RerankClient rerank, LlmClient llm,
-                     CitationGuard guard, JdbcTemplate jdbc, AuditService audit) {
+                     CitationGuard guard, JdbcTemplate jdbc, AuditService audit,
+                     @Value("${ragkb.eval.expose-candidates:false}") boolean exposeCandidates) {
         this.retrieval = retrieval;
         this.rerank = rerank;
         this.llm = llm;
         this.guard = guard;
         this.jdbc = jdbc;
         this.audit = audit;
+        this.exposeCandidates = exposeCandidates;
     }
 
     /**
@@ -138,7 +143,7 @@ public class QaService {
                 sink.complete();
                 return;
             }
-            finish(sink, answerId, userId, username, question, full.toString(), context, model,
+            finish(sink, answerId, userId, username, question, full.toString(), candidates, context, model,
                     t0, degraded, "passed", retrievalMs, rerankMs, firstMs);
         } catch (LlmClient.LlmException e) {
             log.warn("llm failed: {}", e.getMessage());
@@ -149,8 +154,8 @@ public class QaService {
 
     /** 生成完成后的校验与落库；越界则重答一次（correction）或拒答。 */
     private void finish(EventSink sink, String answerId, long userId, String username, String question,
-                        String answer, List<Chunk> context, String model, long t0, boolean degraded,
-                        String check, long retrievalMs, long rerankMs, long firstTokenMs) {
+                        String answer, List<Chunk> candidates, List<Chunk> context, String model, long t0,
+                        boolean degraded, String check, long retrievalMs, long rerankMs, long firstTokenMs) {
         Set<String> whitelist = new LinkedHashSet<>();
         for (Chunk c : context) {
             whitelist.add(c.id());
@@ -161,8 +166,8 @@ public class QaService {
             sendCitations(sink, cites, context);
             save(answerId, userId, question, answer, cites, model, (int) (System.currentTimeMillis() - t0),
                     "passed", degraded);
-            send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "passed",
-                    "timings", timings(t0, retrievalMs, rerankMs, firstTokenMs, degraded)));
+            send(sink, "done", donePayload(answerId, model, "passed", t0, retrievalMs, rerankMs,
+                    firstTokenMs, degraded, candidates, context));
             sink.complete();
             audit.append(username, "query", question, "ok");
             return;
@@ -183,8 +188,8 @@ public class QaService {
                 sendCitations(sink, cites2, context);
                 save(answerId, userId, question, retryAnswer, cites2, model,
                         (int) (System.currentTimeMillis() - t0), "retried", degraded);
-                send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "retried",
-                        "timings", timings(t0, retrievalMs, rerankMs, firstTokenMs, degraded)));
+                send(sink, "done", donePayload(answerId, model, "retried", t0, retrievalMs, rerankMs,
+                        firstTokenMs, degraded, candidates, context));
                 sink.complete();
                 audit.append(username, "query", question, "correction");
                 audit.append(username, "correction", answerId, "retried");
@@ -222,6 +227,33 @@ public class QaService {
         sink.complete();
         audit.append(username, "query", question, "refused:" + reason);
         audit.append(username, "refused", question, reason);
+    }
+
+    /**
+     * done 事件负载。
+     *
+     * 评测开关打开时附带 retrieval.candidates（检索前 20 的文档 id）与 reranked（重排 top3），
+     * 供 recall@20 / recall@3 / MRR 计算；生产默认关闭，避免把未引用文档暴露给前端。
+     */
+    private Map<String, Object> donePayload(String answerId, String model, String check, long t0,
+                                            long retrievalMs, long rerankMs, long firstTokenMs,
+                                            boolean degraded, List<Chunk> candidates, List<Chunk> context) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("answerId", answerId);
+        payload.put("model", model);
+        payload.put("citationCheck", check);
+        payload.put("timings", timings(t0, retrievalMs, rerankMs, firstTokenMs, degraded));
+        if (exposeCandidates) {
+            payload.put("retrieval", Map.of(
+                    "candidates", docIds(candidates),
+                    "reranked", docIds(context)));
+        }
+        return payload;
+    }
+
+    /** 文档 id 去重并保持顺序。 */
+    private List<String> docIds(List<Chunk> chunks) {
+        return chunks.stream().map(Chunk::docId).distinct().toList();
     }
 
     /**
