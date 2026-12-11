@@ -1,0 +1,400 @@
+{
+  "summary": {
+    "model": "qwen-plus",
+    "n": 20,
+    "intercepted": 2,
+    "intercept_rate": 0.1,
+    "retried": 2,
+    "retry_rate": 0.1,
+    "refused": 0,
+    "refuse_rate": 0.0,
+    "fabricated_total": 0,
+    "malformed_total": 0,
+    "extra_s_total": 1.31,
+    "extra_s_avg_on_retry": 0.65,
+    "first_s_avg": 1.53,
+    "total_s_avg": 1.6
+  },
+  "rows": [
+    {
+      "answer": "服务开通后七日内可以全额退款 [refund#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.621,
+      "total_s": 0.621,
+      "i": 1,
+      "q": "服务开通后多久内可以全额退款？",
+      "whitelist": [
+        "refund#0",
+        "refund#1",
+        "refund#2"
+      ]
+    },
+    {
+      "answer": "退款超过五万元须由财务负责人复核，复核时限为三个工作日 [refund#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.976,
+      "total_s": 0.976,
+      "i": 2,
+      "q": "退款超过五万元由谁复核、要几天？",
+      "whitelist": [
+        "refund#0",
+        "refund#1",
+        "refund#2"
+      ]
+    },
+    {
+      "answer": "不可以。发票内容只能开“信息技术服务费”，不得开“咨询费”[invoice#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.903,
+      "total_s": 0.903,
+      "i": 3,
+      "q": "发票内容可以开成咨询费吗？",
+      "whitelist": [
+        "invoice#0",
+        "invoice#1",
+        "invoice#2"
+      ]
+    },
+    {
+      "answer": "发票开错后，**在开具后三十日内且客户未认证的情况下**可以申请红冲 [invoice#0]。  \n若超过三十日，或客户已认证，则不得直接红冲，须走销售折让流程 [invoice#2]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 1.568,
+      "total_s": 1.568,
+      "i": 4,
+      "q": "发票开错后多久内可以红冲？",
+      "whitelist": [
+        "invoice#0",
+        "invoice#1",
+        "invoice#2"
+      ]
+    },
+    {
+      "answer": "客户账号开通前必须完成以下两件事：  \n1. 合同签署  \n2. 首款到账核验  \n\n[account-open#0]  \n[account-open#1]",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 1.343,
+      "total_s": 1.343,
+      "i": 5,
+      "q": "客户账号开通前必须完成哪两件事？",
+      "whitelist": [
+        "account-open#0",
+        "account-open#1",
+        "account-open#2"
+      ]
+    },
+    {
+      "answer": "客户账号减少后须在**五个工作日内**完成回收 [account-open#2]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.86,
+      "total_s": 0.86,
+      "i": 6,
+      "q": "客户账号减少后要在几个工作日内回收？",
+      "whitelist": [
+        "account-open#1",
+        "account-open#2",
+        "offboard#1"
+      ]
+    },
+    {
+      "answer": "权限由以下三个维度共同决定：  \n- **人**（即具体员工个体）  \n- **角色/分组**（如岗位角色或所属业务分组）  \n- **内容分级**（即“内部”或“可对外”两级）  \n\n依据原文：“权限由‘人 + 角色/分组 + 内容分级’共同决定，不按单份资料逐条授权。” [permission#1] [permission#0]",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 2.488,
+      "total_s": 2.488,
+      "i": 7,
+      "q": "权限由哪三个维度共同决定？",
+      "whitelist": [
+        "onboard#1",
+        "permission#0",
+        "permission#1"
+      ]
+    },
+    {
+      "answer": "离职当天需回收以下内容：\n\n1. **全部账号权限**：包括系统账号、应用账号等所有访问权限 [offboard#1][offboard#0]；  \n2. **设备与门禁**：如笔记本电脑、手机、工牌、门禁卡等物理资产 [offboard#1][offboard#0]；  \n3. **内部权限**：依据《内部权限申请与回收》规定，转岗或离职当日须回收全部权限 [permission#0]；  \n4. **已上传资料的归属权**：在职期间上传的资料归属须转交直属负责人，不得删除；个人文件夹内容须按项目归档（虽归档动作可能延续至当日内完成，但归属转移责任始于当日）[offboard#1][offboard#0][permission#0]。\n\n注：客户账号不直接由离职员工回收，而是由客户经理确认是否沿用，并在人员变更后五个工作日内通知客户 [offboard#1][offboard#0]，因此**不属于离职当日回收项**。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 5.384,
+      "total_s": 5.384,
+      "i": 8,
+      "q": "离职当天要回收什么？",
+      "whitelist": [
+        "offboard#0",
+        "offboard#1",
+        "permission#0"
+      ]
+    },
+    {
+      "answer": "只有在获得**内容负责人与安全责任人双签批准**的情况下，相关人员才能导出受限资料 [export#0][export#1]。  \n资料中未明确限定“谁”可以提出导出申请（例如是否仅限内部成员），但根据“允许范围”条款，导出权限默认仅适用于**内部成员**（对外客户不提供批量导出，且受限资料导出需审批，隐含申请人须为有权限发起流程的内部人员）[export#0]。  \n因此，**能导出受限资料的主体是：经内容负责人与安全责任人双签批准的内部成员**。\n\n注：资料未说明客户或外部人员能否申请双签导出，故依据现有信息，**对外客户不能导出受限资料**（因其本就不具备批量导出权限，且无双签机制描述）[export#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 4.522,
+      "total_s": 4.522,
+      "i": 9,
+      "q": "谁能导出受限资料？",
+      "whitelist": [
+        "export#0",
+        "export#1",
+        "permission#2"
+      ]
+    },
+    {
+      "answer": "数据库备份保留七天（每日全量备份），此外每周日做的月归档备份保留三个月 [backup#1]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.941,
+      "total_s": 0.941,
+      "i": 10,
+      "q": "数据库备份保留多久？",
+      "whitelist": [
+        "backup#0",
+        "backup#1",
+        "log#1"
+      ]
+    },
+    {
+      "answer": "对外内容浏览的可用率承诺是：**全天可用率不低于百分之九十九点九** [sla#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.924,
+      "total_s": 0.924,
+      "i": 11,
+      "q": "对外内容浏览的可用率承诺是多少？",
+      "whitelist": [
+        "cs#0",
+        "sla#0",
+        "sla#1"
+      ]
+    },
+    {
+      "answer": "安全事件需在十五分钟内止血 [sla#0]。  \n该要求明确适用于“对外暴露类安全事件”[sla#0]，且与[security#0]中“五分钟内下线单篇内容或关闭对外访问”的操作权限（由有发布权限的管理员执行）不冲突——后者是实现“十五分钟内止血”的具体手段之一，而“十五分钟”是整体止血时限目标。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 2.521,
+      "total_s": 2.521,
+      "i": 12,
+      "q": "安全事件多久内要止血？",
+      "whitelist": [
+        "security#0",
+        "sla#0",
+        "sla#1"
+      ]
+    },
+    {
+      "answer": "一百个账号以上打八五折 [quote#0]。",
+      "attempts": 2,
+      "intercepted": true,
+      "retried": true,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0.682,
+      "first_s": 0.672,
+      "total_s": 1.354,
+      "i": 13,
+      "q": "一百个账号以上打几折？",
+      "whitelist": [
+        "faq#1",
+        "quote#0",
+        "quote#1"
+      ]
+    },
+    {
+      "answer": "低于八折须总经理签批 [quote#0]。",
+      "attempts": 2,
+      "intercepted": true,
+      "retried": true,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0.626,
+      "first_s": 0.74,
+      "total_s": 1.366,
+      "i": 14,
+      "q": "低于八折需要谁签批？",
+      "whitelist": [
+        "faq#1",
+        "quote#0",
+        "quote#1"
+      ]
+    },
+    {
+      "answer": "发布后十分钟内观察错误率与首字延迟；若发现异常，立即回滚 [deploy#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.934,
+      "total_s": 0.934,
+      "i": 15,
+      "q": "发布后多久内观察指标、异常如何处理？",
+      "whitelist": [
+        "deploy#0",
+        "deploy#1",
+        "manual#1"
+      ]
+    },
+    {
+      "answer": "一级故障需在十五分钟内响应 [incident#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.651,
+      "total_s": 0.651,
+      "i": 16,
+      "q": "一级故障多久内响应？",
+      "whitelist": [
+        "incident#0",
+        "incident#1",
+        "sla#0"
+      ]
+    },
+    {
+      "answer": "一线城市住宿标准是每晚不超过六百元 [expense#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.763,
+      "total_s": 0.763,
+      "i": 17,
+      "q": "一线城市住宿标准是多少？",
+      "whitelist": [
+        "expense#0",
+        "expense#1",
+        "residency#0"
+      ]
+    },
+    {
+      "answer": "单笔二十万元以上的采购需要三家比价，并走招标流程 [purchase#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.807,
+      "total_s": 0.807,
+      "i": 18,
+      "q": "单笔二十万以上的采购要几家比价？",
+      "whitelist": [
+        "faq#0",
+        "purchase#0",
+        "purchase#1"
+      ]
+    },
+    {
+      "answer": "合同用印前必须会签法务、财务、安全三方 [contract#0]。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 0.922,
+      "total_s": 0.922,
+      "i": 19,
+      "q": "合同用印前必须会签哪三方？",
+      "whitelist": [
+        "contract#0",
+        "contract#1",
+        "vendor#1"
+      ]
+    },
+    {
+      "answer": "对外问答在非工作时间不承诺可用性，且界面需明确提示 [sla#1][sla#0]。  \n资料中未说明非工作时间发生故障时的具体响应流程（如是否升级、响应时限等），仅强调“不承诺”，因此关于非工作时间的故障处理方式，**缺少具体操作指引**。",
+      "attempts": 1,
+      "intercepted": false,
+      "retried": false,
+      "refused": false,
+      "fabricated": 0,
+      "malformed": 0,
+      "extra_s": 0,
+      "first_s": 2.087,
+      "total_s": 2.087,
+      "i": 20,
+      "q": "对外问答在非工作时间如何处理？",
+      "whitelist": [
+        "incident#1",
+        "sla#0",
+        "sla#1"
+      ]
+    }
+  ]
+}
