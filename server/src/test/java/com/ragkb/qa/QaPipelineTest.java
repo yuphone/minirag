@@ -342,6 +342,23 @@ class QaPipelineTest {
                 "SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("unavailable");
     }
 
+    /** 流程类问题首答 [[NO_ANSWER]] 时，用同文档流程块单块回退一次。 */
+    @Test
+    void proceduralRefusalFallsBackToSingleProcessChunk() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                "ext-doc", 1, "流程环节4 需求发起；流程环节7 审批流转 [ext-doc#1]", literal(0));
+        SCRIPT.add("[[NO_ANSWER]]");
+        SCRIPT.add("请假流程为需求发起、材料审核、审批流转、执行办理 [ext-doc#1]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("请假的流程是什么？", uid("internal_user"), "internal_user", "internal",
+                sink, new AtomicBoolean(false));
+        assertThat(sink.names).doesNotContain("refusal");
+        assertThat(sink.first("done")).contains("\"citationCheck\":\"passed\"");
+        assertThat(jdbc.queryForObject("SELECT answer FROM ragkb.qa_log", String.class))
+                .contains("请假流程为需求发起");
+    }
+
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */
     @Test
     void failureAfterFirstTokenIsUnavailableNotRefusal() {

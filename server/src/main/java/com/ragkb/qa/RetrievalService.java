@@ -63,4 +63,24 @@ public class RetrievalService {
         }
         return sb.append(']').toString();
     }
+
+    /**
+     * 取同一文档的相邻块，用于流程类问题的“单块回退”。
+     *
+     * 调用方已经通过 ACL 检索拿到该文档，故这里不再重复鉴权；只按 docId/seq 取邻近块。
+     *
+     * @param docId  文档 id
+     * @param seq    当前块序号
+     * @param radius 前后各取多少块
+     * @return 按 seq 升序的邻近块（含当前块）
+     */
+    public List<Chunk> neighbors(String docId, int seq, int radius) {
+        return jdbc.query("""
+                SELECT doc_id, seq, content, 0 AS distance
+                FROM ragkb.chunks
+                WHERE doc_id = ? AND seq BETWEEN ? AND ?
+                ORDER BY seq
+                """, (rs, i) -> new Chunk(rs.getString("doc_id"), rs.getInt("seq"),
+                rs.getString("content"), 0.0), docId, Math.max(0, seq - radius), seq + radius);
+    }
 }

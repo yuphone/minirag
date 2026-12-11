@@ -53,6 +53,12 @@ public class QaService {
     /** 兜底拒答措辞（模型未按约定输出标记时）。 */
     private static final List<String> REFUSAL_HINTS = List.of(
             "无法回答", "无法确定", "无法提供", "没有依据", "资料中没有", "未提及", "缺少相关信息");
+    /** 过程类问题的提示词：命中时才尝试单块回退。 */
+    private static final List<String> PROCEDURE_HINTS = List.of(
+            "流程", "步骤", "怎么", "如何", "办理", "审批");
+    /** 流程块特征：用单块回退时优先选含这些词的块。 */
+    private static final List<String> PROCESS_MARKERS = List.of(
+            "流程环节", "需求发起", "材料审核", "审批流转", "执行办理", "记录归档");
 
     private final RetrievalService retrieval;
     private final RerankClient rerank;
@@ -195,6 +201,22 @@ public class QaService {
                         retrievalMs, rerankMs, degraded, topScore, "模型未返回回答内容");
                 return;
             }
+            // 多块上下文有时会让模型整体拒答；对流程类问题用单块重试一次，避免把已有流程误判为没有
+            if (full.toString().contains(NO_ANSWER_MARKER)) {
+                Chunk fallback = singleProcessChunk(question, context);
+                if (fallback != null && !(context.size() == 1 && context.get(0).id().equals(fallback.id()))) {
+                    log.info("single-chunk fallback candidate: {}", fallback.id());
+                    String retry = askSingleChunk(question, fallback, cancelled);
+                    log.info("single-chunk fallback result: {}",
+                            retry == null ? "null" : retry.substring(0, Math.min(80, retry.length())));
+                    if (retry != null && !retry.isBlank() && !retry.contains(NO_ANSWER_MARKER)) {
+                        log.info("single-chunk fallback answered: {}", fallback.id());
+                        full.setLength(0);
+                        full.append(retry);
+                        context = List.of(fallback);
+                    }
+                }
+            }
             finish(sink, answerId, userId, username, question, full.toString(), candidates, context, model,
                     t0, degraded, "passed", retrievalMs, rerankMs, firstMs, topScore);
         } catch (LlmClient.LlmException e) {
@@ -202,6 +224,61 @@ public class QaService {
             // 生成失败一律 unavailable；是否已有半截答案由 partial 表达，绝不混入 no_answer
             unavailable(sink, answerId, userId, username, question, full.toString(), t0,
                     retrievalMs, rerankMs, degraded, topScore, e.getMessage());
+        }
+    }
+
+    /**
+     * 为流程类问题挑一个最像“流程块”的邻近块，供单块回退使用。
+     *
+     * 多块上下文里模型偶尔会整体拒答；从首块所在文档取邻近块单块重试，
+     * 能避免把真实存在的流程误判为没有，又不会跨到无关文档。
+     *
+     * @param question 用户问题
+     * @param context  当前上下文（首块是重排第一名）
+     * @return 命中的块；无合适块返回 null
+     */
+    private Chunk singleProcessChunk(String question, List<Chunk> context) {
+        if (PROCEDURE_HINTS.stream().noneMatch(question::contains) || context.isEmpty()) {
+            return null;
+        }
+        Chunk top = context.get(0);
+        Chunk best = null;
+        int bestScore = 0;
+        for (Chunk chunk : retrieval.neighbors(top.docId(), top.seq(), 3)) {
+            int score = 0;
+            for (String marker : PROCESS_MARKERS) {
+                if (chunk.content().contains(marker)) {
+                    score++;
+                }
+            }
+            if (score > bestScore) {
+                best = chunk;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * 只用单个块重答一次；失败或取消返回 null，由调用方保留原拒答结果。
+     *
+     * @param question  用户问题
+     * @param chunk     选中的流程块
+     * @param cancelled 取消标志
+     * @return 回答文本；失败返回 null
+     */
+    private String askSingleChunk(String question, Chunk chunk, AtomicBoolean cancelled) {
+        String blocks = "[" + chunk.id() + "] " + chunk.content();
+        List<Map<String, String>> messages = List.of(
+                Map.of("role", "system", "content", SYSTEM),
+                Map.of("role", "user", "content", "资料：\n" + blocks + "\n\n问题：" + question));
+        StringBuilder answer = new StringBuilder();
+        try {
+            llm.stream(messages, MAX_TOKENS, cancelled, answer::append);
+            return cancelled.get() ? null : answer.toString();
+        } catch (LlmClient.LlmException e) {
+            log.warn("single-chunk fallback failed: {}", e.getMessage());
+            return null;
         }
     }
 
