@@ -1,23 +1,30 @@
 package com.ragkb.auth;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * 资料可见性与发布状态。
+ * 资料可见性、发布状态与按人授权。
  *
  * 过滤规则（关键，曾写反过一次）：
  * - 内部角色：ACL 内全部可见，**不看 published**（发布只管对外）；
  * - 客户角色：必须 ACL + visibility='external' + published=true 三者同时满足；
  * - ACL 默认拒绝：doc_acl 没有行就看不到。
+ *
+ * 授权只改 doc_acl，不改 visibility/published；客户能否看到仍由发布门决定。
  */
 @Service
 public class DocService {
 
-    /** 资料表与 ACL 表所在库句柄。 */
+    /** 资料表、ACL 表与账号表所在库句柄。 */
     private final JdbcTemplate jdbc;
 
     public DocService(JdbcTemplate jdbc) {
@@ -45,4 +52,122 @@ public class DocService {
         return jdbc.update("UPDATE ragkb.doc SET published = ?, updated_at = now() WHERE doc_id = ?",
                 published, docId);
     }
+
+    /**
+     * 文档是否存在。
+     *
+     * 授权前先判断，避免对不存在的 docId 写入 doc_acl 时抛外键异常（500）。
+     *
+     * @param docId 资料 id
+     * @return true 表示存在
+     */
+    public boolean exists(String docId) {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM ragkb.doc WHERE doc_id = ?",
+                Integer.class, docId);
+        return n != null && n > 0;
+    }
+
+    /**
+     * 当前授权名单。
+     *
+     * @param docId 资料 id
+     * @return 每行含账号 id、username、role，按 username 排序
+     */
+    public List<Map<String, Object>> acl(String docId) {
+        return jdbc.queryForList("""
+                SELECT u.id, u.username, u.role
+                FROM ragkb.doc_acl a
+                JOIN ragkb.app_user u ON u.id = a.user_id
+                WHERE a.doc_id = ?
+                ORDER BY u.username
+                """, docId);
+    }
+
+    /**
+     * 批量授权：只处理存在的用户名；已授权的进 skipped，未知的进 unknown。
+     *
+     * @param docId     资料 id
+     * @param usernames 去重后的用户名
+     * @return 变更结果，调用方据此回显与写审计
+     */
+    public AclChange grant(String docId, List<String> usernames) {
+        Map<String, Long> ids = idsByUsername(usernames);
+        Set<Long> existing = new HashSet<>(jdbc.queryForList(
+                "SELECT user_id FROM ragkb.doc_acl WHERE doc_id = ?", Long.class, docId));
+        List<String> changed = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        for (String username : usernames) {
+            Long userId = ids.get(username);
+            if (userId == null) {
+                unknown.add(username);
+            } else if (existing.contains(userId)) {
+                skipped.add(username);
+            } else {
+                jdbc.update("INSERT INTO ragkb.doc_acl(doc_id,user_id) VALUES (?,?) "
+                        + "ON CONFLICT (doc_id,user_id) DO NOTHING", docId, userId);
+                changed.add(username);
+            }
+        }
+        return new AclChange(changed, skipped, unknown);
+    }
+
+    /**
+     * 批量取消授权：只删存在的用户名；本来就没有授权的进 skipped。
+     *
+     * @param docId     资料 id
+     * @param usernames 去重后的用户名
+     * @return 变更结果
+     */
+    public AclChange revoke(String docId, List<String> usernames) {
+        Map<String, Long> ids = idsByUsername(usernames);
+        List<String> changed = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        for (String username : usernames) {
+            Long userId = ids.get(username);
+            if (userId == null) {
+                unknown.add(username);
+                continue;
+            }
+            int n = jdbc.update("DELETE FROM ragkb.doc_acl WHERE doc_id = ? AND user_id = ?",
+                    docId, userId);
+            if (n > 0) {
+                changed.add(username);
+            } else {
+                skipped.add(username);
+            }
+        }
+        return new AclChange(changed, skipped, unknown);
+    }
+
+    /**
+     * 一次查出用户名到账号 id 的映射，避免逐个查库。
+     *
+     * @param usernames 非空用户名列表
+     * @return 只有存在的用户名；不存在的不在 map 中
+     */
+    private Map<String, Long> idsByUsername(List<String> usernames) {
+        if (usernames.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        String placeholders = String.join(",", Collections.nCopies(usernames.size(), "?"));
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT id, username FROM ragkb.app_user WHERE username IN (" + placeholders + ")",
+                usernames.toArray());
+        Map<String, Long> out = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            out.put((String) row.get("username"), ((Number) row.get("id")).longValue());
+        }
+        return out;
+    }
+
+    /**
+     * 授权变更结果。
+     *
+     * @param changed 本次实际新增/删除的用户名
+     * @param skipped 已存在（授权）或本来没有（取消）的用户名
+     * @param unknown 账号表中不存在的用户名
+     */
+    public record AclChange(List<String> changed, List<String> skipped, List<String> unknown) {}
 }

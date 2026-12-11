@@ -428,6 +428,81 @@ class QaPipelineTest {
                 Integer.class)).isEqualTo(1);
     }
 
+    /** 授权 API：admin 可批量授权、未知用户回显、可取消；授权变更留审计。 */
+    @Test
+    void adminGrantsAndRevokesDocumentAcl() throws Exception {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        Cookie[] admin = loginAs("internal_admin");
+        String granted = mvc.perform(post("/api/v1/documents/ext-doc/acl/grant")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"customer\",\"no_such_user\"]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(granted).contains("customer").contains("no_such_user");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM ragkb.doc_acl a JOIN ragkb.app_user u ON u.id = a.user_id
+                WHERE a.doc_id = 'ext-doc' AND u.username = 'customer'""", Integer.class)).isEqualTo(1);
+
+        String list = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/documents/ext-doc/acl").cookie(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(list).contains("customer", "internal_user");
+
+        String revoked = mvc.perform(post("/api/v1/documents/ext-doc/acl/revoke")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"customer\"]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(revoked).contains("customer");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM ragkb.doc_acl a JOIN ragkb.app_user u ON u.id = a.user_id
+                WHERE a.doc_id = 'ext-doc' AND u.username = 'customer'""", Integer.class)).isZero();
+        assertThat(jdbc.queryForList("SELECT action FROM ragkb.audit_log", String.class))
+                .contains("acl.grant", "acl.revoke");
+    }
+
+    /** 非管理员不能授权；返回 403 且留 denied-role 审计。 */
+    @Test
+    void nonAdminCannotGrantDocumentAcl() throws Exception {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        Cookie[] internal = loginAs("internal_user");
+        mvc.perform(post("/api/v1/documents/ext-doc/acl/grant")
+                        .cookie(internal).header("X-XSRF-TOKEN", internal[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"customer\"]}"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM ragkb.audit_log WHERE action='acl.grant' AND result='denied-role'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    /** 对不存在的 docId 授权 -> 404，且不写 doc_acl。 */
+    @Test
+    void aclGrantOnMissingDocumentReturns404() throws Exception {
+        Cookie[] admin = loginAs("internal_admin");
+        mvc.perform(post("/api/v1/documents/missing-doc/acl/grant")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"internal_user\"]}"))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM ragkb.doc_acl WHERE doc_id='missing-doc'", Integer.class)).isZero();
+    }
+
+    /** 授权后目标内部用户立即在列表里看到资料；授权前看不到。 */
+    @Test
+    void grantMakesInternalDocumentVisibleToPilotUser() throws Exception {
+        seedDoc("acl-doc", "internal", false, "internal_admin");
+        assertThat(visibleDocs("internal_user")).doesNotContain("acl-doc");
+        Cookie[] admin = loginAs("internal_admin");
+        mvc.perform(post("/api/v1/documents/acl-doc/acl/grant")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"internal_user\"]}"))
+                .andExpect(status().isOk());
+        assertThat(visibleDocs("internal_user")).contains("acl-doc");
+    }
+
     /** IDOR 1：客户请求内部文档的引用 -> 404，且不返回片段。 */
     @Test
     void customerCannotReadInternalCitation() throws Exception {
@@ -527,9 +602,14 @@ class QaPipelineTest {
 
     /** 以客户身份拉资料列表，返回 docId 集合。 */
     private java.util.Set<String> customerDocs() throws Exception {
-        Cookie[] cust = loginAs("customer");
+        return visibleDocs("customer");
+    }
+
+    /** 指定账号拉资料列表，返回可见 docId 集合。 */
+    private java.util.Set<String> visibleDocs(String username) throws Exception {
+        Cookie[] c = loginAs(username);
         String body = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .get("/api/v1/documents").cookie(cust))
+                        .get("/api/v1/documents").cookie(c))
                 .andReturn().getResponse().getContentAsString();
         java.util.Set<String> ids = new java.util.HashSet<>();
         om.readTree(body).get("items").forEach(n -> ids.add(n.get("doc_id").asText()));

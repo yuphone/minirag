@@ -18,7 +18,12 @@
 - 种子只取 **50–100 份**：按人力资源部、行政部、财务部、采购部、销售部、总裁办分层；优先选能覆盖 `docs/pilot/questions-50.md` 的制度，确保**每题至少 1 篇 gold 文档在种子里**，再补 10–50 篇做干扰与泛化。
 - 可见性：默认 `internal`；另选 5–10 份标 `external` 但 `published=false`，用于验证发布/下线流程，不对外可见。
 - 上传：内部账号走 `POST /api/v1/documents`；上传后确认 `ready`，抽查 10 篇引用能回到原文。
-- 原始文件留在 `data/`（已被 `.gitignore` 忽略）；本地维护 `data/real-corpus/manifest.csv`，记录文件名、部门、docId、可见性、是否 gold，**不提交**。
+- 批量入库：用 `eval/upload_corpus.py`（上传 → 等 `ready` → 授权 → 写 manifest）；例如按部门分批：
+  `PILOT_ADMIN_PASSWORD='…' python3 eval/upload_corpus.py --match 人力资源部 --grant pilot_admin,pilot_internal`。
+  单份上传也可在页面“授权给”里填用户名，上传成功后自动授权。
+- 授权：仅 admin；页面“发布 / 授权”可查看/授权/取消授权；API 为
+  `GET /api/v1/documents/{docId}/acl`、`POST …/acl/grant`、`POST …/acl/revoke`。
+- 原始文件留在 `data/`（已被 `.gitignore` 忽略）；`upload_corpus.py` 会写本地 `data/real-corpus/manifest.csv`，记录文件名、部门、docId、可见性、是否 gold，**不提交**。
 - 周报不粘贴文档正文、客户名称或截图；只写问题 ID、指标与失败类型。
 
 ## 3. 用户与账号

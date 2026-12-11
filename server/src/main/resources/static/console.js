@@ -27,6 +27,18 @@
     return ct.includes('application/json') ? res.json() : res.text();
   }
 
+  /** 把"张三,李四 王五"拆成去重后的用户名数组，中英文逗号与空白都兼容。 */
+  function splitUsers(raw) {
+    return Array.from(new Set((raw || '').split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean)));
+  }
+
+  /** 把授权结果拼成一句可读提示；unknown 必须显式回显，不能静默。 */
+  function aclMessage(prefix, r) {
+    const unknown = r.unknown || [];
+    return prefix + '：成功 ' + (r.granted || r.revoked || []).length
+      + ' 人' + (unknown.length ? '；未知用户 ' + unknown.join('、') : '');
+  }
+
   /** 登录页逻辑：成功后跳工作台；失败只显示统一文案（不区分账号/口令）。 */
   function initLogin() {
     const form = document.getElementById('login-form');
@@ -128,6 +140,20 @@
       try {
         const r = await api('/api/v1/documents', { method: 'POST', body: fd });
         msg.textContent = r.duplicate ? '已存在同一内容，复用 ' + r.docId : '已收下，处理中…';
+        // 上传与授权一起做：docId 由回执给出，授权失败不影响已入库，但要明确提示
+        const grantInput = document.getElementById('upload-grant');
+        const users = splitUsers(grantInput ? grantInput.value : '');
+        if (users.length) {
+          try {
+            const g = await api('/api/v1/documents/' + encodeURIComponent(r.docId) + '/acl/grant', {
+              method: 'POST',
+              body: JSON.stringify({ usernames: users })
+            });
+            msg.textContent += '；' + aclMessage('授权', g);
+          } catch (_) {
+            msg.textContent += '；授权失败，请在管理员区重试';
+          }
+        }
         loadDocs();
       } catch (err) {
         msg.textContent = '未收下：' + (err.message || '未知原因');
@@ -262,7 +288,31 @@
     });
   }
 
-  /** 发布/下线：仅管理员页面存在该表单；服务端仍会二次校验角色。 */
+  /** 渲染授权名单；空名单也要给明确提示。 */
+  function renderAcl(items) {
+    const ul = document.getElementById('acl-items');
+    ul.textContent = '';
+    if (!items || !items.length) {
+      const li = document.createElement('li');
+      li.textContent = '暂无授权';
+      ul.appendChild(li);
+      return;
+    }
+    items.forEach((u) => {
+      const li = document.createElement('li');
+      li.textContent = u.username + '（' + u.role + '）';
+      ul.appendChild(li);
+    });
+  }
+
+  /** 拉取并渲染某份资料的授权名单，返回人数。 */
+  async function refreshAcl(docId) {
+    const r = await api('/api/v1/documents/' + encodeURIComponent(docId) + '/acl');
+    renderAcl(r.items || []);
+    return (r.items || []).length;
+  }
+
+  /** 发布/下线/授权：仅管理员页面存在该表单；服务端仍会二次校验角色。 */
   function initPublish() {
     const form = document.getElementById('publish-form');
     if (!form) return;
@@ -271,16 +321,41 @@
       const action = (e.submitter && e.submitter.dataset.action) || 'publish';
       const docId = document.getElementById('publish-doc').value.trim();
       const msg = document.getElementById('publish-msg');
-      if (!docId) return;
+      if (!docId) {
+        msg.textContent = '请填写资料 docId';
+        return;
+      }
       try {
-        await api('/api/v1/documents/' + encodeURIComponent(docId) + '/publish', {
+        if (action === 'publish' || action === 'unpublish') {
+          await api('/api/v1/documents/' + encodeURIComponent(docId) + '/publish', {
+            method: 'POST',
+            body: JSON.stringify({ published: action === 'publish' })
+          });
+          msg.textContent = action === 'publish' ? '已发布' : '已下线';
+          loadDocs();
+          return;
+        }
+        if (action === 'acl') {
+          const count = await refreshAcl(docId);
+          msg.textContent = '当前授权 ' + count + ' 人';
+          return;
+        }
+        const users = splitUsers(document.getElementById('acl-users').value);
+        if (!users.length) {
+          msg.textContent = '请填写授权用户名';
+          return;
+        }
+        const r = await api('/api/v1/documents/' + encodeURIComponent(docId)
+          + '/acl/' + (action === 'grant' ? 'grant' : 'revoke'), {
           method: 'POST',
-          body: JSON.stringify({ published: action === 'publish' })
+          body: JSON.stringify({ usernames: users })
         });
-        msg.textContent = action === 'publish' ? '已发布' : '已下线';
-        loadDocs();
+        const count = await refreshAcl(docId);
+        msg.textContent = aclMessage(action === 'grant' ? '授权' : '取消授权', r)
+          + '；当前 ' + count + ' 人';
       } catch (err) {
-        msg.textContent = err.message === 'HTTP 403' ? '无权限' : '操作失败';
+        msg.textContent = err.message === 'HTTP 403' ? '无权限'
+          : err.message === 'HTTP 404' ? '资料不存在' : '操作失败';
       }
     });
   }
