@@ -59,6 +59,9 @@ public class QaService {
     /** 流程块特征：用单块回退时优先选含这些词的块。 */
     private static final List<String> PROCESS_MARKERS = List.of(
             "流程环节", "需求发起", "材料审核", "审批流转", "执行办理", "记录归档");
+    /** 从“第X条 流程环节N”里取环节号。 */
+    private static final java.util.regex.Pattern FLOW_NUMBER =
+            java.util.regex.Pattern.compile("流程环节\\s*(\\d+)");
 
     private final RetrievalService retrieval;
     private final RerankClient rerank;
@@ -241,38 +244,51 @@ public class QaService {
         if (chunks.isEmpty()) {
             return null;
         }
-        StringBuilder answer = new StringBuilder("根据资料，可确认的流程环节如下：\n\n");
-        Set<String> seen = new LinkedHashSet<>();
-        int count = 0;
+        // 同一文档的流程块合并后按“流程环节N”排序，避免只输出后半段导致文不对题
+        Map<Integer, ProcessEntry> entries = new java.util.TreeMap<>();
         for (Chunk chunk : chunks) {
             String[] lines = chunk.content().split("\\R");
             for (int i = 0; i < lines.length; i++) {
                 String heading = lines[i].trim();
-                if (!heading.contains("流程环节")) {
+                java.util.regex.Matcher matcher = FLOW_NUMBER.matcher(heading);
+                if (!matcher.find()) {
                     continue;
                 }
-                if (!seen.add(heading.replaceAll("[\\s\\u3000]+", ""))) {
+                int number;
+                try {
+                    number = Integer.parseInt(matcher.group(1));
+                } catch (NumberFormatException e) {
                     continue;
                 }
-                answer.append(heading).append('\n');
-                boolean cited = false;
+                String description = "";
                 for (int j = i + 1; j < lines.length; j++) {
                     String next = lines[j].trim();
-                    if (next.isEmpty()) {
-                        continue;
+                    if (!next.isEmpty()) {
+                        description = next.replaceAll("^[\\s\\u3000]+", "");
+                        break;
                     }
-                    answer.append(next).append(" [").append(chunk.id()).append("]\n\n");
-                    cited = true;
-                    break;
                 }
-                if (!cited) {
-                    answer.append('[').append(chunk.id()).append("]\n\n");
-                }
-                count++;
+                entries.putIfAbsent(number, new ProcessEntry(number, heading, description, chunk));
             }
         }
-        return count == 0 ? null : new ProcessExtract(answer.toString(), chunks);
+        if (entries.isEmpty()) {
+            return null;
+        }
+        StringBuilder answer = new StringBuilder("根据资料，流程主要环节如下（按制度编号）：\n\n");
+        for (ProcessEntry entry : entries.values()) {
+            String detail = entry.description();
+            String name = detail.contains("：") ? detail.substring(0, detail.indexOf('：')) : entry.heading();
+            answer.append(entry.number()).append(". ").append(name);
+            if (detail.contains("：")) {
+                answer.append('：').append(detail.substring(detail.indexOf('：') + 1));
+            }
+            answer.append(" [").append(entry.chunk().id()).append("]\n\n");
+        }
+        return new ProcessExtract(answer.toString(), chunks);
     }
+
+    /** 一个流程环节：编号、原文标题、下一行描述、来源块。 */
+    private record ProcessEntry(int number, String heading, String description, Chunk chunk) {}
 
     /** 流程抽取结果：答案文本 + 实际引用的块。 */
     public record ProcessExtract(String answer, List<Chunk> chunks) {}
@@ -282,7 +298,7 @@ public class QaService {
      *
      * @param question 用户问题
      * @param context  当前上下文（首块是重排第一名）
-     * @return 按流程特征从多到少排序的邻近块，最多 3 个
+     * @return 按流程特征从多到少排序的邻近块（同一文档）
      */
     private List<Chunk> processChunks(String question, List<Chunk> context) {
         if (PROCEDURE_HINTS.stream().noneMatch(question::contains) || context.isEmpty()) {
@@ -296,7 +312,7 @@ public class QaService {
             }
         }
         candidates.sort((a, b) -> Integer.compare(processScore(b), processScore(a)));
-        return candidates.stream().limit(3).toList();
+        return candidates;
     }
 
     /** 流程特征分：命中“流程环节/需求发起/材料审核/审批流转/执行办理/记录归档”越多越靠前。 */

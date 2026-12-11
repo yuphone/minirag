@@ -354,7 +354,7 @@ class QaPipelineTest {
                 sink, new AtomicBoolean(false));
         assertThat(sink.names).doesNotContain("refusal");
         assertThat(sink.names).contains("correction", "done");
-        assertThat(String.join("|", sink.payloads)).contains("流程环节4");
+        assertThat(String.join("|", sink.payloads)).contains("需求发起");
         assertThat(sink.first("done")).contains("\"citationCheck\":\"passed\"");
         assertThat(jdbc.queryForObject("SELECT answer FROM ragkb.qa_log", String.class))
                 .contains("流程环节4");
@@ -372,7 +372,7 @@ class QaPipelineTest {
                 sink, new AtomicBoolean(false));
         assertThat(sink.names).doesNotContain("refusal");
         assertThat(sink.names).contains("correction");
-        assertThat(String.join("|", sink.payloads)).contains("流程环节4");
+        assertThat(String.join("|", sink.payloads)).contains("需求发起");
     }
 
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */
