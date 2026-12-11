@@ -60,6 +60,8 @@ class QaPipelineTest {
     private static final AtomicBoolean RERANK_FAILS = new AtomicBoolean(false);
     /** 假 LLM 是否在发出第一个 token 后抛错（用于流中断测试）。 */
     private static final AtomicBoolean FAIL_AFTER_TOKEN = new AtomicBoolean(false);
+    /** 假 LLM 是否在发第一个 token 前就失败。 */
+    private static final AtomicBoolean FAIL_BEFORE_TOKEN = new AtomicBoolean(false);
 
     @TestConfiguration
     static class Fakes {
@@ -105,6 +107,9 @@ class QaPipelineTest {
                                      AtomicBoolean cancelled, Consumer<String> onToken)
                         throws LlmClient.LlmException {
                     LLM_CALLS.incrementAndGet();
+                    if (FAIL_BEFORE_TOKEN.get()) {
+                        throw new LlmClient.LlmException("fake llm down", null);
+                    }
                     String answer;
                     synchronized (SCRIPT) {
                         int i = Math.min(LLM_CALLS.get() - 1, SCRIPT.size() - 1);
@@ -186,6 +191,7 @@ class QaPipelineTest {
         TOKEN_DELAY_MS.set(0);
         RERANK_FAILS.set(false);
         FAIL_AFTER_TOKEN.set(false);
+        FAIL_BEFORE_TOKEN.set(false);
         SCRIPT.clear();
     }
 
@@ -312,6 +318,19 @@ class QaPipelineTest {
         assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("unavailable");
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM ragkb.audit_log WHERE action='unavailable'", Integer.class)).isEqualTo(1);
+    }
+
+    /** 未出 token 的生成失败也必须 unavailable(partial=false)，不能算 no_answer 拒答。 */
+    @Test
+    void failureBeforeFirstTokenIsUnavailable() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        FAIL_BEFORE_TOKEN.set(true);
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.names).contains("unavailable");
+        assertThat(sink.names).doesNotContain("refusal", "citations");
+        assertThat(sink.first("unavailable")).contains("\"partial\":false");
+        assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("unavailable");
     }
 
     /** 兜底拒答：模型没给标记但开头说"无法回答"，同样不得挂引用。 */

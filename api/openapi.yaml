@@ -232,7 +232,8 @@ paths:
         - `token`：逐段文本，**首个 token 必须在生成开始时立即下发**，不得等全文完成；
         - `citations`：生成结束后下发，`items` 为本次引用的块（docId/seq/title/url）；
         - `correction`：引用越界且重答成功时下发，前端必须**替换**已显示回答；
-        - `refusal`：无答案或重答仍越界时下发，`reason` 为 `no_answer` / `guard_failed` / `unavailable`；命中检索门或 `[[NO_ANSWER]]` 标记时也走这里，且不下发 citations。
+        - `refusal`：仅表示“无答案/重答仍越界”，`reason` 只允许 `no_answer` / `guard_failed`；命中检索门或 `[[NO_ANSWER]]` 标记时也走这里，且不下发 citations。
+        - `unavailable`：基础设施失败（嵌入/生成超时、熔断、流中断），`partial` 表示是否已下发部分 token；不算拒答、不下发 citations、反馈不可用，前端应提示“服务异常”。
         - `done`：结束事件，带 answerId、model、citationCheck 与 `timings`（retrievalMs / rerankMs / firstTokenMs / totalMs / degraded；firstTokenMs 为 LLM 首字、不含检索与重排，-1 表示未生成）。用户侧 TTFT = retrievalMs + rerankMs + firstTokenMs，firstTokenMs 不得单独与 3 秒口径比较。
         事件帧格式：`event: <name>` 换行 `data: <json>` 换行 换行。
       security:

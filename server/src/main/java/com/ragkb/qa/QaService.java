@@ -100,8 +100,9 @@ public class QaService {
             candidates = retrieval.retrieve(question, userId, role, TOP_K);
             retrievalMs = System.currentTimeMillis() - t0;
         } catch (EmbeddingClient.EmbeddingException e) {
-            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
-                    System.currentTimeMillis() - t0, 0, false, -1);
+            // 检索/嵌入是基础设施失败，统一走 unavailable(partial=false)，不能算 no_answer 拒答
+            unavailable(sink, answerId, userId, username, question, "", t0,
+                    System.currentTimeMillis() - t0, 0, false, -1, "embedding_unavailable");
             return;
         }
         if (candidates.isEmpty()) {
@@ -171,23 +172,18 @@ public class QaService {
                     t0, degraded, "passed", retrievalMs, rerankMs, firstMs, topScore);
         } catch (LlmClient.LlmException e) {
             log.warn("llm failed: {}", e.getMessage());
-            if (firstTokenAt.get() >= 0 || full.length() > 0) {
-                // 已下发 token 后失败：这是基础设施失败，不能伪装成“无答案拒答”，
-                // 否则会把失败计入拒答准确率，也会让前端把半截答案当完整回答。
-                unavailable(sink, answerId, userId, username, question, full.toString(), t0,
-                        retrievalMs, rerankMs, degraded, topScore, e.getMessage());
-            } else {
-                refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
-                        retrievalMs, rerankMs, degraded, topScore);
-            }
+            // 生成失败一律 unavailable；是否已有半截答案由 partial 表达，绝不混入 no_answer
+            unavailable(sink, answerId, userId, username, question, full.toString(), t0,
+                    retrievalMs, rerankMs, degraded, topScore, e.getMessage());
         }
     }
 
-    /** 已出 token 后的上游失败：发 unavailable(partial=true)，保留半截答案但不挂引用、禁用反馈。 */
+    /** 上游失败：发 unavailable(partial)，保留半截答案但不挂引用、禁用反馈；不算拒答。 */
     private void unavailable(EventSink sink, String answerId, long userId, String username,
                              String question, String partialAnswer, long t0,
                              long retrievalMs, long rerankMs, boolean degraded, double topScore, String detail) {
-        send(sink, "unavailable", Map.of("reason", "upstream_failure", "partial", true));
+        boolean partial = partialAnswer != null && !partialAnswer.isEmpty();
+        send(sink, "unavailable", Map.of("reason", "upstream_failure", "partial", partial));
         save(answerId, userId, question, partialAnswer, List.of(), "none",
                 (int) (System.currentTimeMillis() - t0), "unavailable", degraded);
         Map<String, Object> payload = new LinkedHashMap<>();
