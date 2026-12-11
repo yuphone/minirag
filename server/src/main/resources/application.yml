@@ -31,6 +31,13 @@ ragkb:
     max-bytes: 2097152
   storage:
     dir: ${RAGKB_STORAGE_DIR:./data/uploads}
+  bailian:
+    # 从既有 .env 的键名映射；缺省为空时相关接口直接 503，不会静默降级
+    base: ${BAILIAN_BASE_URL:}
+    key: ${BAILIAN_API_KEY:}
+    llm-model: ${LLM_MODEL_ID:qwen-plus}
+    embedding-model: ${EMBEDDING_MODEL_ID:text-embedding-v4}
+    rerank-model: ${RERANK_MODEL_ID:gte-rerank-v2}
   worker:
     scheduled: true
     delay-ms: 2000

@@ -355,6 +355,46 @@ class QaPipelineTest {
                 Integer.class)).isEqualTo(1);
     }
 
+    /** IDOR 1：客户请求内部文档的引用 -> 404，且不返回片段。 */
+    @Test
+    void customerCannotReadInternalCitation() throws Exception {
+        seedDoc("int-doc", "internal", false, "customer");
+        Cookie[] c = loginAs("customer");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/citations/int-doc/0").cookie(c))
+                .andExpect(status().isNotFound());
+    }
+
+    /** IDOR 2：未登录读引用 -> 401。 */
+    @Test
+    void anonymousCannotReadCitation() throws Exception {
+        seedDoc("ext-doc", "external", true, "customer");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/citations/ext-doc/0"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    /** IDOR 3：已下线（未发布）的外部文档 -> 客户 404；内部账号仍可读。 */
+    @Test
+    void unpublishedCitationHiddenFromCustomerButNotInternal() throws Exception {
+        seedDoc("ext-draft", "external", false, "customer");
+        grantToUser("ext-draft", "internal_user");
+        Cookie[] cust = loginAs("customer");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/citations/ext-draft/0").cookie(cust))
+                .andExpect(status().isNotFound());
+        Cookie[] internal = login();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/citations/ext-draft/0").cookie(internal))
+                .andExpect(status().isOk());
+    }
+
+    /** 给指定账号授予某文档 ACL。 */
+    private void grantToUser(String docId, String username) {
+        Long uid = jdbc.queryForObject("SELECT id FROM ragkb.app_user WHERE username=?", Long.class, username);
+        jdbc.update("INSERT INTO ragkb.doc_acl(doc_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING", docId, uid);
+    }
+
     /** 旅程 1：上传 -> ready -> 提问 -> 引用 -> 反馈。 */
     @Test
     void journeyUploadAskCiteFeedback() throws Exception {
