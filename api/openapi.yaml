@@ -1,0 +1,503 @@
+openapi: 3.1.0
+info:
+  title: RAG 知识库 API
+  version: 1.0.0
+  description: |
+    冻结于 2026-12-11。改契约必须走 openspec change，不允许在实现里"顺手加字段"。
+    约定：
+    - 所有接口以 /api/v1 为前缀，返回 JSON；
+    - 鉴权用 Bearer token（登录后取得），未登录返回 401；
+    - 越权一律返回 403/404，不透露对象是否存在；
+    - 引用统一形如 `{docId}#{seq}`，服务端返回结构化 citations，前端不自行解析字符串。
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: ragkb.example.com
+tags:
+  - name: auth
+  - name: documents
+  - name: qa
+  - name: feedback
+  - name: ops
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: 登录并换取会话 token
+      description: 用户名或口令错误统一返回 401，不得区分"账号不存在"与"密码错误"。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: 失败次数过多被锁定（auth-hardening 提供）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: 注销当前会话
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 已注销
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/documents:
+    get:
+      tags: [documents]
+      summary: 列出当前账号可见的资料
+      description: 只返回 ACL 内资料；客户账号只会看到"已对外发布"的内容，且不返回内部资料的存在。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: visibility
+          in: query
+          schema:
+            type: string
+            enum: [internal, external]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 资料列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [documents]
+      summary: 上传一份资料
+      description: |
+        立即返回"已收下/未收下 + 原因"；内部入库不设审批。
+        提交后 10 分钟内应可被检索（ingestion 能力保证）。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                visibility:
+                  type: string
+                  enum: [internal, external]
+                  default: internal
+      responses:
+        '201':
+          description: 已收下
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+        '400':
+          description: 未收下（格式不支持/为空/超限），reason 说明原因
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: 超出体积上限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+
+  /api/v1/documents/{docId}:
+    get:
+      tags: [documents]
+      summary: 查看单份资料的元数据
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: 元数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/documents/{docId}/publish:
+    post:
+      tags: [documents]
+      summary: 对外发布 / 下线
+      description: 仅名单内账号可执行；操作必留痕。下线目标为 5 分钟内生效。
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [published]
+              properties:
+                published:
+                  type: boolean
+      responses:
+        '200':
+          description: 操作结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/ask:
+    post:
+      tags: [qa]
+      summary: 提交问题，返回带引用的回答
+      description: |
+        内部账号按 ACL 检索；客户账号只能命中已发布的外部内容。
+        资料不覆盖时必须拒答（refused=true），不得编造。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+      responses:
+        '200':
+          description: 回答（可能为拒答）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Answer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: 检索或生成不可用（含降级失败）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/citations/{docId}/{seq}:
+    get:
+      tags: [qa]
+      summary: 取引用片段原文
+      description: 只返回该账号有权查看的片段；越权按 404 处理，不泄露存在性。
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DocId'
+        - name: seq
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: 片段
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Citation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/feedback:
+    post:
+      tags: [feedback]
+      summary: 对回答给出反馈
+      description: 同一账号对同一回答只记一次；反馈仅用于质量改进，不对外展示。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '202':
+          description: 已记录
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: 该回答已反馈过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /healthz:
+    get:
+      tags: [ops]
+      summary: 存活探针
+      description: 不探数据库与下游，仅表示进程可响应。
+      responses:
+        '200':
+          description: 存活
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [UP]
+                  service:
+                    type: string
+                  ts:
+                    type: string
+                    format: date-time
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+
+  parameters:
+    DocId:
+      name: docId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9][a-z0-9\-]{0,63}$'
+
+  responses:
+    Unauthorized:
+      description: 未登录或会话失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: 已登录但无权限
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 不存在或无权查看（不区分）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    LoginResponse:
+      type: object
+      required: [token, role]
+      properties:
+        token:
+          type: string
+        role:
+          type: string
+          enum: [admin, internal, customer]
+        expiresAt:
+          type: string
+          format: date-time
+          description: 会话到期时间（含绝对上限）
+
+    Document:
+      type: object
+      required: [docId, title, visibility, published, updatedAt]
+      properties:
+        docId:
+          type: string
+        title:
+          type: string
+        visibility:
+          type: string
+          enum: [internal, external]
+        published:
+          type: boolean
+        chunks:
+          type: integer
+          description: 已入库块数
+        updatedAt:
+          type: string
+          format: date-time
+    DocumentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        nextCursor:
+          type: string
+    UploadResult:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+        docId:
+          type: string
+          description: 已收下时返回
+        reason:
+          type: string
+          description: 未收下时返回原因（格式/空/超限）
+    PublishResult:
+      type: object
+      required: [docId, published, elapsedMs]
+      properties:
+        docId:
+          type: string
+        published:
+          type: boolean
+        elapsedMs:
+          type: integer
+          description: 本次操作耗时，用于对照"5 分钟内下线"目标
+
+    AskRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 200
+        topK:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 3
+          description: 生成时使用的片段数；影响成本与首字延迟
+    Answer:
+      type: object
+      required: [answerId, refused, citations]
+      properties:
+        answerId:
+          type: string
+        refused:
+          type: boolean
+          description: 资料不覆盖时为 true
+        answer:
+          type: string
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CitationRef'
+        model:
+          type: string
+          description: 实际使用的生成型号，如 qwen-plus
+        citationCheck:
+          type: string
+          enum: [passed, retried, refused]
+          description: 引用校验结果；passed 不代表内容已验证
+    CitationRef:
+      type: object
+      required: [docId, seq, title]
+      properties:
+        docId:
+          type: string
+        seq:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+          description: 前端可点开的相对地址
+    Citation:
+      type: object
+      required: [docId, seq, content]
+      properties:
+        docId:
+          type: string
+        seq:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+          description: 原文片段（按权限裁剪后）
+
+    FeedbackRequest:
+      type: object
+      required: [answerId, verdict]
+      properties:
+        answerId:
+          type: string
+        verdict:
+          type: string
+          enum: [useful, not_useful, wrong_citation]
+        note:
+          type: string
+          maxLength: 200
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: 稳定错误码，前端按此分支，不解析 message
+        message:
+          type: string
+        requestId:
+          type: string

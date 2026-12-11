@@ -11,6 +11,8 @@
 - CI：`mvn -B verify`（不连数据库）。
 
 ## 规格影响
+- `openspec/specs/web-console/spec.md`、`openspec/specs/customer-portal/spec.md`：两套前端分别立规格（本变更只做占位页）
+- `api/openapi.yaml`：冻结 v1.0 契约，后续改动必须走 change
 - `openspec/specs/ops/spec.md`：新增"存活探针"约束（见 change 内 delta）。
 
 ## 不做什么
