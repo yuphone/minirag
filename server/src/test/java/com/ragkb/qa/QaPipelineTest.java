@@ -349,14 +349,30 @@ class QaPipelineTest {
         jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
                 "ext-doc", 1, "流程环节4 需求发起；流程环节7 审批流转 [ext-doc#1]", literal(0));
         SCRIPT.add("[[NO_ANSWER]]");
-        SCRIPT.add("请假流程为需求发起、材料审核、审批流转、执行办理 [ext-doc#1]");
         RecordingSink sink = new RecordingSink();
         qa.stream("请假的流程是什么？", uid("internal_user"), "internal_user", "internal",
                 sink, new AtomicBoolean(false));
         assertThat(sink.names).doesNotContain("refusal");
+        assertThat(sink.names).contains("correction", "done");
+        assertThat(String.join("|", sink.payloads)).contains("流程环节4");
         assertThat(sink.first("done")).contains("\"citationCheck\":\"passed\"");
         assertThat(jdbc.queryForObject("SELECT answer FROM ragkb.qa_log", String.class))
-                .contains("请假流程为需求发起");
+                .contains("流程环节4");
+    }
+
+    /** 流程类问题自然语言拒答（非 [[NO_ANSWER]]）时也要走流程抽取。 */
+    @Test
+    void naturalRefusalOnProcedureAlsoExtractsProcess() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                "ext-doc", 1, "流程环节4 需求发起；流程环节7 审批流转 [ext-doc#1]", literal(0));
+        SCRIPT.add("资料中没有流程说明。");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("请假的流程是什么？", uid("internal_user"), "internal_user", "internal",
+                sink, new AtomicBoolean(false));
+        assertThat(sink.names).doesNotContain("refusal");
+        assertThat(sink.names).contains("correction");
+        assertThat(String.join("|", sink.payloads)).contains("流程环节4");
     }
 
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */

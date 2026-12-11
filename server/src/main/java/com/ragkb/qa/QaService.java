@@ -201,20 +201,19 @@ public class QaService {
                         retrievalMs, rerankMs, degraded, topScore, "模型未返回回答内容");
                 return;
             }
-            // 多块上下文有时会让模型整体拒答；对流程类问题用单块重试一次，避免把已有流程误判为没有
-            if (full.toString().contains(NO_ANSWER_MARKER)) {
-                Chunk fallback = singleProcessChunk(question, context);
-                if (fallback != null && !(context.size() == 1 && context.get(0).id().equals(fallback.id()))) {
-                    log.info("single-chunk fallback candidate: {}", fallback.id());
-                    String retry = askSingleChunk(question, fallback, cancelled);
-                    log.info("single-chunk fallback result: {}",
-                            retry == null ? "null" : retry.substring(0, Math.min(80, retry.length())));
-                    if (retry != null && !retry.isBlank() && !retry.contains(NO_ANSWER_MARKER)) {
-                        log.info("single-chunk fallback answered: {}", fallback.id());
-                        full.setLength(0);
-                        full.append(retry);
-                        context = List.of(fallback);
-                    }
+            // 多块上下文有时会让模型整体拒答；流程类问题直接从同文档流程块抽取答案，避免误判为没有
+            String generated = full.toString();
+            if (generated.contains(NO_ANSWER_MARKER)
+                    || looksLikeRefusal(generated, guard.extract(generated))) {
+                ProcessExtract extract = extractProcess(question, context);
+                if (extract != null) {
+                    log.info("process extract fallback: {} chunks", extract.chunks().size());
+                    full.setLength(0);
+                    full.append(extract.answer());
+                    context = extract.chunks();
+                    // 抽取答案没有经过 token 流，用 correction 整段替换已下发的 [[NO_ANSWER]]
+                    send(sink, "correction", Map.of("reason", "process_extract",
+                            "answer", extract.answer(), "citations", List.of()));
                 }
             }
             finish(sink, answerId, userId, username, question, full.toString(), candidates, context, model,
@@ -228,58 +227,87 @@ public class QaService {
     }
 
     /**
-     * 为流程类问题挑一个最像“流程块”的邻近块，供单块回退使用。
+     * 从同文档的流程块里抽取“流程环节”条目，生成可引用的确定性答案。
      *
-     * 多块上下文里模型偶尔会整体拒答；从首块所在文档取邻近块单块重试，
-     * 能避免把真实存在的流程误判为没有，又不会跨到无关文档。
+     * 多块上下文下模型偶尔整体拒答；对流程类问题直接把文档里的流程条目抽出来，
+     * 比再次依赖模型更稳，也不会跨文档编造。
      *
      * @param question 用户问题
      * @param context  当前上下文（首块是重排第一名）
-     * @return 命中的块；无合适块返回 null
+     * @return 抽取结果；没有流程块返回 null
      */
-    private Chunk singleProcessChunk(String question, List<Chunk> context) {
-        if (PROCEDURE_HINTS.stream().noneMatch(question::contains) || context.isEmpty()) {
+    private ProcessExtract extractProcess(String question, List<Chunk> context) {
+        List<Chunk> chunks = processChunks(question, context);
+        if (chunks.isEmpty()) {
             return null;
         }
-        Chunk top = context.get(0);
-        Chunk best = null;
-        int bestScore = 0;
-        for (Chunk chunk : retrieval.neighbors(top.docId(), top.seq(), 3)) {
-            int score = 0;
-            for (String marker : PROCESS_MARKERS) {
-                if (chunk.content().contains(marker)) {
-                    score++;
+        StringBuilder answer = new StringBuilder("根据资料，可确认的流程环节如下：\n\n");
+        Set<String> seen = new LinkedHashSet<>();
+        int count = 0;
+        for (Chunk chunk : chunks) {
+            String[] lines = chunk.content().split("\\R");
+            for (int i = 0; i < lines.length; i++) {
+                String heading = lines[i].trim();
+                if (!heading.contains("流程环节")) {
+                    continue;
                 }
-            }
-            if (score > bestScore) {
-                best = chunk;
-                bestScore = score;
+                if (!seen.add(heading.replaceAll("[\\s\\u3000]+", ""))) {
+                    continue;
+                }
+                answer.append(heading).append('\n');
+                boolean cited = false;
+                for (int j = i + 1; j < lines.length; j++) {
+                    String next = lines[j].trim();
+                    if (next.isEmpty()) {
+                        continue;
+                    }
+                    answer.append(next).append(" [").append(chunk.id()).append("]\n\n");
+                    cited = true;
+                    break;
+                }
+                if (!cited) {
+                    answer.append('[').append(chunk.id()).append("]\n\n");
+                }
+                count++;
             }
         }
-        return best;
+        return count == 0 ? null : new ProcessExtract(answer.toString(), chunks);
     }
 
+    /** 流程抽取结果：答案文本 + 实际引用的块。 */
+    public record ProcessExtract(String answer, List<Chunk> chunks) {}
+
     /**
-     * 只用单个块重答一次；失败或取消返回 null，由调用方保留原拒答结果。
+     * 为流程类问题挑出最像“流程块”的邻近块，供确定性抽取使用。
      *
-     * @param question  用户问题
-     * @param chunk     选中的流程块
-     * @param cancelled 取消标志
-     * @return 回答文本；失败返回 null
+     * @param question 用户问题
+     * @param context  当前上下文（首块是重排第一名）
+     * @return 按流程特征从多到少排序的邻近块，最多 3 个
      */
-    private String askSingleChunk(String question, Chunk chunk, AtomicBoolean cancelled) {
-        String blocks = "[" + chunk.id() + "] " + chunk.content();
-        List<Map<String, String>> messages = List.of(
-                Map.of("role", "system", "content", SYSTEM),
-                Map.of("role", "user", "content", "资料：\n" + blocks + "\n\n问题：" + question));
-        StringBuilder answer = new StringBuilder();
-        try {
-            llm.stream(messages, MAX_TOKENS, cancelled, answer::append);
-            return cancelled.get() ? null : answer.toString();
-        } catch (LlmClient.LlmException e) {
-            log.warn("single-chunk fallback failed: {}", e.getMessage());
-            return null;
+    private List<Chunk> processChunks(String question, List<Chunk> context) {
+        if (PROCEDURE_HINTS.stream().noneMatch(question::contains) || context.isEmpty()) {
+            return List.of();
         }
+        Chunk top = context.get(0);
+        List<Chunk> candidates = new ArrayList<>();
+        for (Chunk chunk : retrieval.neighbors(top.docId(), top.seq(), 3)) {
+            if (processScore(chunk) > 0) {
+                candidates.add(chunk);
+            }
+        }
+        candidates.sort((a, b) -> Integer.compare(processScore(b), processScore(a)));
+        return candidates.stream().limit(3).toList();
+    }
+
+    /** 流程特征分：命中“流程环节/需求发起/材料审核/审批流转/执行办理/记录归档”越多越靠前。 */
+    private int processScore(Chunk chunk) {
+        int score = 0;
+        for (String marker : PROCESS_MARKERS) {
+            if (chunk.content().contains(marker)) {
+                score++;
+            }
+        }
+        return score;
     }
 
     /** 上游失败：发 unavailable(partial)，保留半截答案但不挂引用、禁用反馈；不算拒答。 */
