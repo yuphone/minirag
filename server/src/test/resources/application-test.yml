@@ -19,3 +19,15 @@ logging:
   level:
     root: WARN
     com.ragkb: INFO
+
+# 测试专用：小上限便于构造超限；关闭定时 worker；嵌入用假实现
+ragkb:
+  storage:
+    dir: target/test-uploads
+  upload:
+    max-bytes: 5000
+  worker:
+    scheduled: false
+  bailian:
+    base: ""
+    key: ""

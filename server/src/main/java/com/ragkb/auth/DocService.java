@@ -27,7 +27,7 @@ public class DocService {
     /** 当前账号可见的资料列表；客户不会看到内部资料，也不会得到"存在但无权"的提示。 */
     public List<Map<String, Object>> listVisible(long userId, String role) {
         String sql = """
-                SELECT d.doc_id, d.title, d.visibility, d.published, d.updated_at
+                SELECT d.doc_id, d.title, d.visibility, d.published, d.status, d.updated_at
                 FROM ragkb.doc d
                 JOIN ragkb.doc_acl a ON a.doc_id = d.doc_id AND a.user_id = ?
                 WHERE (? IN ('admin','internal')) OR (d.visibility = 'external' AND d.published = TRUE)

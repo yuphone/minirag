@@ -35,6 +35,11 @@ jobs:
           # 与团队口径一致：JDK 18（非 LTS）；若依赖不兼容按 ADR §2.5 回退 21 并改这里
           java-version: "18"
           cache: maven
+      - name: openspec validate
+        # 规格与变更必须严格通过，否则不允许合并
+        run: |
+          npm i -g @fission-ai/openspec@2.3.0
+          openspec validate --all --strict
       - name: build & test
         working-directory: server
         run: mvn -B -q verify
