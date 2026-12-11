@@ -431,6 +431,27 @@ class QaPipelineTest {
         assertThat(userMsg).contains("流程环节0", "流程环节1", "流程环节2", "流程环节3");
     }
 
+    /**
+     * 职责类问题（“由哪个部门负责”）同样要扩展相邻块：
+     * 切块常把“采购部负责行政类物资…”的主语截掉，不扩展就会误拒。
+     */
+    @Test
+    void departmentQuestionAlsoExpandsNeighborChunks() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        jdbc.update("UPDATE ragkb.chunks SET content=? WHERE doc_id='ext-doc' AND seq=0",
+                "第0段内容　采购部负责行政类物资与服务的招采、合同与供应商商务管理。");
+        for (int seq = 1; seq <= 3; seq++) {
+            jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                    "ext-doc", seq, "第" + seq + "段内容　相关部门职责说明" + seq, literal(3));
+        }
+        SCRIPT.add("正常回答");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("行政类物资与服务的招采由哪个部门负责？", uid("internal_user"), "internal_user", "internal",
+                sink, new AtomicBoolean(false));
+        String userMsg = LAST_MESSAGES.get(LAST_MESSAGES.size() - 1).get("content");
+        assertThat(userMsg).contains("采购部负责行政类物资");
+    }
+
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */
     @Test
     void failureAfterFirstTokenIsUnavailableNotRefusal() {
