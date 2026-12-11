@@ -9,7 +9,7 @@
 </head>
 <body class="app">
 <header class="bar">
-  <strong>RAG 知识库</strong>
+  <span class="brand"><span class="brand-mark" aria-hidden="true">R</span>RAG 知识库</span>
   <nav class="nav">
     <a href="/console" class="active">对话</a>
     <a href="/documents">资料</a>
@@ -22,7 +22,11 @@
 <main class="chat-page">
   <section class="card chat-card">
     <div id="chat-log" class="chat-log" aria-live="polite">
-      <p class="hint" id="chat-empty">输入问题开始对话；每轮独立检索当前资料。</p>
+      <div class="chat-empty" id="chat-empty">
+        <div class="empty-mark" aria-hidden="true">R</div>
+        <h3>开始新的对话</h3>
+        <p>输入问题开始对话；每轮独立检索当前资料。</p>
+      </div>
     </div>
     <form id="ask-form" class="chat-input">
       <div class="chat-tools">
