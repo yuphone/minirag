@@ -49,26 +49,35 @@ def upload_one(client, path, visibility):
         return resp.status, json.loads(resp.read().decode("utf-8"))
 
 
-def find_item(client, doc_id):
-    """在资料列表里找指定 docId；admin 能看到全部。"""
+def list_items(client):
+    """拉一次资料列表；admin 能看到全部。"""
     status, body = client.json("/api/v1/documents")
-    if status != 200:
-        return None
-    for item in body.get("items", []):
-        if item.get("doc_id") == doc_id:
-            return item
-    return None
+    return body.get("items", []) if status == 200 else []
 
 
-def wait_ready(client, doc_id, timeout_s=120):
-    """轮询到 ready/failed；返回最终状态，超时返回 timeout。"""
+def wait_all_ready(client, records, timeout_s=600):
+    """批量等待：每轮只拉一次列表，按 docId 更新状态，避免逐份轮询打爆接口。"""
+    pending = {r["docId"]: r for r in records
+               if r["docId"] and r["status"] not in ("ready", "failed")}
     deadline = time.time() + timeout_s
-    while time.time() < deadline:
-        item = find_item(client, doc_id)
-        if item and item.get("status") in ("ready", "failed"):
-            return item.get("status")
-        time.sleep(1)
-    return "timeout"
+    last_report = 0
+    while pending and time.time() < deadline:
+        statuses = {i.get("doc_id"): i.get("status") for i in list_items(client)}
+        done = []
+        for doc_id, rec in pending.items():
+            state = statuses.get(doc_id)
+            if state in ("ready", "failed"):
+                rec["status"] = state
+                done.append(doc_id)
+        for doc_id in done:
+            pending.pop(doc_id)
+        if pending and time.time() - last_report >= 10:
+            print(f"  等待入库：剩余 {len(pending)} 份")
+            last_report = time.time()
+        if pending:
+            time.sleep(1)
+    for rec in pending.values():
+        rec["status"] = "timeout"
 
 
 def grant_acl(client, doc_id, usernames):
@@ -104,6 +113,8 @@ def main():
     ap.add_argument("--base-url", default=os.environ.get("EVAL_BASE_URL", "http://127.0.0.1:8080"))
     ap.add_argument("--user", default=os.environ.get("PILOT_ADMIN_USER", "pilot_admin"))
     ap.add_argument("--password", default="")
+    ap.add_argument("--timeout", type=int, default=600, help="等待整批入库完成的秒数")
+    ap.add_argument("--no-wait", action="store_true", help="只上传/授权，不等待 ready")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     load_env()
@@ -133,47 +144,52 @@ def main():
     if login.get("mustChangePassword"):
         raise SystemExit("该账号必须先改密，批量脚本不会替你改；请先用 UI 改密")
 
+    # 先全部上传并授权，再统一等 ready：避免 400 份逐份等待把时间拉长
+    records = []
+    for index, path in enumerate(files, 1):
+        size = path.stat().st_size
+        if size > MAX_BYTES:
+            print(f"[{index}/{len(files)}] {path.name} 跳过：{size} 字节 > 2MB")
+            continue
+        try:
+            status, body = upload_one(client, path, args.visibility)
+        except Exception as e:  # 单个失败不中断整批
+            print(f"[{index}/{len(files)}] {path.name} 上传失败：{type(e).__name__} {e}")
+            continue
+        if status not in (200, 201) or not body.get("docId"):
+            print(f"[{index}/{len(files)}] {path.name} 未收下 HTTP {status}：{body}")
+            continue
+        doc_id = body["docId"]
+        granted = already = unknown = []
+        if users:
+            granted, already, unknown = grant_acl(client, doc_id, users)
+        records.append({
+            "file": path.name, "docId": doc_id, "visibility": args.visibility,
+            "status": body.get("status", "pending"), "granted": ",".join(granted),
+            "already": ",".join(already), "unknown": ",".join(unknown)})
+        print(f"[{index}/{len(files)}] {path.name} -> {doc_id}"
+              + ("（重复复用）" if body.get("duplicate") else "")
+              + ("；已授权" if users else "")
+              + (f"；未知 {','.join(unknown)}" if unknown else ""))
+
+    if not args.no_wait and records:
+        print(f"等待 {len(records)} 份入库（最多 {args.timeout}s）…")
+        wait_all_ready(client, records, args.timeout)
+
     fh, writer = manifest_writer(Path(args.manifest))
-    uploaded = duplicates = ready = failed = 0
     try:
-        for index, path in enumerate(files, 1):
-            size = path.stat().st_size
-            if size > MAX_BYTES:
-                print(f"[{index}/{len(files)}] {path.name} 跳过：{size} 字节 > 2MB")
-                continue
-            try:
-                status, body = upload_one(client, path, args.visibility)
-            except Exception as e:  # 单个失败不中断整批
-                print(f"[{index}/{len(files)}] {path.name} 上传失败：{type(e).__name__} {e}")
-                continue
-            if status not in (200, 201) or not body.get("docId"):
-                print(f"[{index}/{len(files)}] {path.name} 未收下 HTTP {status}：{body}")
-                continue
-            doc_id = body["docId"]
-            duplicate = bool(body.get("duplicate"))
-            uploaded += 1
-            duplicates += 1 if duplicate else 0
-            state = wait_ready(client, doc_id)
-            ready += 1 if state == "ready" else 0
-            failed += 1 if state == "failed" else 0
-            granted = already = unknown = []
-            if users:
-                granted, already, unknown = grant_acl(client, doc_id, users)
-            writer.writerow({
-                "file": path.name, "docId": doc_id, "visibility": args.visibility,
-                "status": state, "granted": ",".join(granted),
-                "already": ",".join(already), "unknown": ",".join(unknown)})
-            fh.flush()
-            print(f"[{index}/{len(files)}] {path.name} -> {doc_id} {state}"
-                  + ("（重复复用）" if duplicate else "")
-                  + (f"；授权 {len(granted)} 人" if users else "")
-                  + (f"；未知 {','.join(unknown)}" if unknown else ""))
+        for rec in records:
+            writer.writerow(rec)
     finally:
         fh.close()
 
-    print(f"完成：收下 {uploaded}（重复 {duplicates}），ready {ready}，failed {failed}")
+    uploaded = len(records)
+    ready = sum(1 for r in records if r["status"] == "ready")
+    failed = sum(1 for r in records if r["status"] == "failed")
+    timeout = sum(1 for r in records if r["status"] == "timeout")
+    print(f"完成：收下 {uploaded}，ready {ready}，failed {failed}，timeout {timeout}")
     print(f"manifest：{args.manifest}")
-    if failed:
+    if failed or timeout:
         sys.exit(1)
 
 
