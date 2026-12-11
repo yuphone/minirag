@@ -35,10 +35,11 @@ public class DashScopeLlmClient implements LlmClient {
     private final String base;
     private final String key;
     private final String model;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final ObjectMapper om = new ObjectMapper();
-    /** 单次生成请求超时；60s 会把首字延迟拖到不可用，这里收紧到 10s。 */
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    /** 连接 2s；首字 8s（等响应头）；总时长 60s（长答案不能被 10s 截断）。 */
+    private static final Duration FIRST_BYTE_TIMEOUT = Duration.ofSeconds(8);
+    private static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(60);
     /** 最多尝试两次（首次 + 一次重试）；已下发 token 后不再重试，避免重复文本。 */
     private static final int MAX_ATTEMPTS = 2;
     /** 连续失败达到该次数后熔断。 */
@@ -66,6 +67,8 @@ public class DashScopeLlmClient implements LlmClient {
         if (System.currentTimeMillis() < openUntil) {
             throw new LlmException("生成服务熔断中", null);
         }
+        // 熔断到期后的第一次调用是 half-open 试探：成功则恢复，失败立即重新 open
+        boolean probing = openUntil > 0 && System.currentTimeMillis() >= openUntil;
         LlmException last = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             java.util.concurrent.atomic.AtomicInteger emitted = new java.util.concurrent.atomic.AtomicInteger();
@@ -85,7 +88,7 @@ public class DashScopeLlmClient implements LlmClient {
                 log.warn("llm attempt {} failed, retrying once: {}", attempt, e.getMessage());
             }
         }
-        if (consecutiveFailures.incrementAndGet() >= BREAKER_THRESHOLD) {
+        if (probing || consecutiveFailures.incrementAndGet() >= BREAKER_THRESHOLD) {
             openUntil = System.currentTimeMillis() + BREAKER_OPEN.toMillis();
             consecutiveFailures.set(0);
             log.warn("llm circuit opened for {}s", BREAKER_OPEN.toSeconds());
@@ -105,18 +108,29 @@ public class DashScopeLlmClient implements LlmClient {
                     "temperature", 0.2,
                     "stream", true);
             HttpRequest req = HttpRequest.newBuilder(URI.create(base.replaceAll("/$", "") + "/chat/completions"))
-                    .timeout(REQUEST_TIMEOUT)
+                    .timeout(TOTAL_TIMEOUT)
                     .header("Authorization", "Bearer " + key)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(om.writeValueAsString(body)))
                     .build();
-            HttpResponse<java.io.InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+            long deadline = System.currentTimeMillis() + TOTAL_TIMEOUT.toMillis();
+            HttpResponse<java.io.InputStream> res;
+            try {
+                // 只对"等响应头"施加 8s 首字超时，正文读取仍受 60s 总时长约束
+                res = http.sendAsync(req, HttpResponse.BodyHandlers.ofInputStream())
+                        .get(FIRST_BYTE_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException te) {
+                throw new LlmException("首字超时: " + FIRST_BYTE_TIMEOUT.toSeconds() + "s", te);
+            }
             if (res.statusCode() != 200) {
                 throw new LlmException("HTTP " + res.statusCode(), null);
             }
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.body(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
+                    if (System.currentTimeMillis() > deadline) {
+                        throw new LlmException("生成总时长超时: " + TOTAL_TIMEOUT.toSeconds() + "s", null);
+                    }
                     if (cancelled.get()) {
                         break;                                  // 客户端已断开：停止读取，释放连接
                     }
