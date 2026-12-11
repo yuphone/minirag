@@ -44,7 +44,7 @@ B9 关闭；2C2G/20/5000 未验证；ops-db-roles 未实施；customer-portal �
 
 ### real-corpus-eval 范围（1.3 + 6.2）
 
-- 200–500 份真实文档 + 50 个真实问题（含 no_answer），替换合成集；
+- 当前已收集 400 份真实文档（`data/real-corpus/`，本地不入库）；试点先种子 50–100 份，结束后按 200–500 份 + 50 个真实问题跑全量；
 - 重跑 recall@3 / AUC / 拒答 / 三段耗时，报告标“真实语料”；
 - 在真实语料上重标阈值；`recall@3 ≥ 0.7` 才可作为 B9 召回证据。
 
@@ -63,6 +63,6 @@ B9 关闭；2C2G/20/5000 未验证；ops-db-roles 未实施；customer-portal �
 
 ### 下一步顺序
 
-内部试点开始（ADR 已 Accepted，仅内部）：收集 **200–500 份真实文档 + 50 个真实问题**；并行 `ops-db-roles` 实施。随后 `real-corpus-eval`（1.3/6.2，用上述语料与问题）→ 2C2G/20 并发（含 5,000 份）→ `customer-portal`；`refusal-hardening`、7.6 端到端、TLS/HTTPS、备份恢复演练作为 B9 前置补齐。
-**B9 仍关闭。**
+内部试点启动（ADR 已 Accepted，仅内部）：10–20 名用户、2–4 周；先种子 50–100 份（现有 400 份在 `data/real-corpus/`），每周 10–20 题，产出 `docs/pilot/week-N.md`，计划见 `docs/pilot/plan.md`；并行 `ops-db-roles` 实施。试点后 `real-corpus-eval`（1.3/6.2，200–500 份 + 50 题）→ 2C2G/20 并发（含 5,000 份）→ `customer-portal`；`refusal-hardening`、7.6 端到端、TLS/HTTPS、备份恢复演练作为 B9 前置补齐。
+**B9 仍关闭；2C2G/20/5000 未验证。**
 
