@@ -49,10 +49,41 @@ public class PageController {
     }
 
     /**
-     * 内部工作台。客户账号也能登录（用于"客户看到什么"的对照），但页面不渲染发布按钮。
+     * 内部工作台（对话页）。客户账号也能登录（用于"客户看到什么"的对照），但页面不渲染管理入口。
      */
     @GetMapping("/console")
     public String console(HttpServletRequest req, Model model) {
+        return page(req, model, "console");
+    }
+
+    /** 资料页：列表、筛选与上传；客户可看，但不能上传。 */
+    @GetMapping("/documents")
+    public String documents(HttpServletRequest req, Model model) {
+        return page(req, model, "documents");
+    }
+
+    /** 发布/授权页：仅管理员；其他角色回对话页，不渲染表单。 */
+    @GetMapping("/admin/docs")
+    public String adminDocs(HttpServletRequest req, Model model) {
+        String view = page(req, model, "admin-docs");
+        if (!"admin-docs".equals(view)) {
+            return view;
+        }
+        if (!"admin".equals(model.getAttribute("role"))) {
+            return "redirect:/console";
+        }
+        return view;
+    }
+
+    /**
+     * 页面公共入口：未登录跳登录，首次登录跳改密，并把角色信息放进模板。
+     *
+     * @param req   当前请求
+     * @param model 模板模型
+     * @param view  视图名
+     * @return 视图名或重定向
+     */
+    private String page(HttpServletRequest req, Model model, String view) {
         SessionService.Current cur = current(req);
         if (cur == null) {
             return "redirect:/login";
@@ -65,7 +96,7 @@ public class PageController {
         model.addAttribute("isAdmin", "admin".equals(cur.role()));
         // 上传只对内部角色开放；客户看到按钮但服务端 403 属误导，页面直接不渲染
         model.addAttribute("canUpload", "admin".equals(cur.role()) || "internal".equals(cur.role()));
-        return "console";
+        return view;
     }
 
     /** 从 SID cookie 解析当前会话；无效返回 null。 */

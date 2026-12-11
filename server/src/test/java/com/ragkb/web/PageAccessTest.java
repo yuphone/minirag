@@ -54,28 +54,57 @@ class PageAccessTest {
            .andExpect(view().name("login"));
     }
 
-    /** 未登录访问工作台 -> 302 到 /login，不渲染任何资料。 */
+    /** 未登录访问工作台/资料/发布页 -> 302 到 /login，不渲染任何资料。 */
     @Test
     void consoleRedirectsWhenUnauthenticated() throws Exception {
-        mvc.perform(get("/console"))
-           .andExpect(status().is3xxRedirection())
-           .andExpect(header().string("Location", "/login"));
+        for (String path : new String[]{"/console", "/documents", "/admin/docs"}) {
+            mvc.perform(get(path))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(header().string("Location", "/login"));
+        }
     }
 
-    /** 客户页面不渲染发布区；管理员页面渲染。 */
+    /** 对话页只保留聊天与导航；资料/发布入口不在此页。 */
     @Test
-    void publishActionsOnlyForAdmin() throws Exception {
-        Cookie customer = login("customer");
-        String customerHtml = mvc.perform(get("/console").cookie(customer))
+    void consoleRendersChatAndNavigation() throws Exception {
+        Cookie admin = login("internal_admin");
+        String html = mvc.perform(get("/console").cookie(admin))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(customerHtml).doesNotContain("publish-actions");
+        assertThat(html).contains("chat-log").contains("ask-form").contains("资料")
+                .contains("发布 / 授权");
+        assertThat(html).doesNotContain("doc-list").doesNotContain("publish-actions");
+    }
+
+    /** 资料页：客户可看列表但不能上传；管理员有上传表单。 */
+    @Test
+    void documentsPageSplitsUploadByRole() throws Exception {
+        Cookie customer = login("customer");
+        String customerHtml = mvc.perform(get("/documents").cookie(customer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(customerHtml).contains("doc-list").doesNotContain("upload-form");
 
         Cookie admin = login("internal_admin");
-        String adminHtml = mvc.perform(get("/console").cookie(admin))
+        String adminHtml = mvc.perform(get("/documents").cookie(admin))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(adminHtml).contains("publish-actions");
+        assertThat(adminHtml).contains("doc-list").contains("upload-form");
+    }
+
+    /** 发布/授权页仅管理员可进；客户被送回对话页。 */
+    @Test
+    void adminDocsPageOnlyForAdmin() throws Exception {
+        Cookie customer = login("customer");
+        mvc.perform(get("/admin/docs").cookie(customer))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/console"));
+
+        Cookie admin = login("internal_admin");
+        String adminHtml = mvc.perform(get("/admin/docs").cookie(admin))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(adminHtml).contains("publish-form").contains("发布 / 授权");
     }
 
     /** 安全头：CSP 必须存在，否则 textContent 约定就少了第二道防线。 */

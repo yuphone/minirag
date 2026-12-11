@@ -1,6 +1,6 @@
-// 内部工作台脚本：登录、上传、状态轮询、SSE 提问、引用与反馈。
-// 安全约定：所有服务端文本用 textContent 写入，禁止 innerHTML；SSE 用 POST + fetch 流，
-// 因为 EventSource 不支持 POST，也无法带 CSRF 头。
+// 内部工作台脚本：登录、资料、聊天问答、引用与反馈。
+// 三个页面共用：/console（对话）、/documents（资料）、/admin/docs（发布/授权）。
+// 安全约定：所有服务端文本用 textContent 写入，禁止 innerHTML；SSE 用 POST + fetch 流。
 (function () {
   'use strict';
 
@@ -39,7 +39,7 @@
       + ' 人' + (unknown.length ? '；未知用户 ' + unknown.join('、') : '');
   }
 
-  /** 登录页逻辑：成功后跳工作台；失败只显示统一文案（不区分账号/口令）。 */
+  /** 登录页逻辑：成功后跳对话页；失败只显示统一文案（不区分账号/口令）。 */
   function initLogin() {
     const form = document.getElementById('login-form');
     if (!form) return;
@@ -64,7 +64,7 @@
     });
   }
 
-  /** 改密页：成功后服务端已轮换会话，直接进工作台。 */
+  /** 改密页：成功后服务端已轮换会话，直接进对话页。 */
   function initPassword() {
     const form = document.getElementById('password-form');
     if (!form) return;
@@ -92,11 +92,39 @@
     });
   }
 
-  /** 渲染资料列表；状态为 pending/processing 时触发轮询。 */
-  function renderDocs(items) {
+  /** 退出：清会话并回登录页。 */
+  function initLogout() {
+    const btn = document.getElementById('logout');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      try { await api('/api/v1/auth/logout', { method: 'POST' }); } catch (_) { /* 忽略 */ }
+      location.assign('/login');
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 资料页：列表、筛选、上传（含自动授权）
+  // ---------------------------------------------------------------------------
+
+  /** 当前资料全集与轮询定时器；筛选只影响渲染，不重复请求。 */
+  let allDocs = [];
+  let pollTimer = null;
+
+  /** 按标题或 docId 过滤并渲染资料列表。 */
+  function applyDocFilter() {
     const ul = document.getElementById('doc-list');
+    if (!ul) return;
+    const q = (document.getElementById('doc-filter')?.value || '').trim().toLowerCase();
+    const items = allDocs.filter((d) => !q
+      || (d.title || '').toLowerCase().includes(q)
+      || (d.doc_id || '').toLowerCase().includes(q));
     ul.textContent = '';
-    let needPoll = false;
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.textContent = q ? '没有匹配的资料' : '暂无资料';
+      ul.appendChild(li);
+      return;
+    }
     items.forEach((d) => {
       const li = document.createElement('li');
       const name = document.createElement('span');
@@ -104,16 +132,29 @@
       const meta = document.createElement('span');
       meta.className = 'meta';
       meta.textContent = ' · ' + d.visibility + ' · ' + (d.published ? '已发布' : '未发布') + ' · ' + d.status;
+      const id = document.createElement('span');
+      id.className = 'meta mono';
+      id.textContent = ' · ' + d.doc_id;
       li.appendChild(name);
       li.appendChild(meta);
-      if (d.status !== 'ready' && d.status !== 'failed') needPoll = true;
+      li.appendChild(id);
       ul.appendChild(li);
     });
-    if (needPoll) setTimeout(loadDocs, 2000);
   }
 
-  /** 拉取资料列表。 */
+  /** 有 pending/processing 时 2 秒后刷新；成功/失败都停。 */
+  function renderDocs(items) {
+    allDocs = items;
+    applyDocFilter();
+    if (items.some((d) => d.status !== 'ready' && d.status !== 'failed')) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(loadDocs, 2000);
+    }
+  }
+
+  /** 拉取资料列表；非资料页直接跳过。 */
   async function loadDocs() {
+    if (!document.getElementById('doc-list')) return;
     try {
       const data = await api('/api/v1/documents');
       renderDocs(data.items || []);
@@ -126,7 +167,13 @@
     }
   }
 
-  /** 上传：展示回执（已收下/未收下+原因），随后轮询状态。 */
+  /** 筛选框输入即过滤。 */
+  function initDocFilter() {
+    const input = document.getElementById('doc-filter');
+    if (input) input.addEventListener('input', applyDocFilter);
+  }
+
+  /** 上传：展示回执（已收下/未收下+原因），随后轮询状态；管理员可同时授权。 */
   function initUpload() {
     const form = document.getElementById('upload-form');
     if (!form) return;
@@ -151,7 +198,7 @@
             });
             msg.textContent += '；' + aclMessage('授权', g);
           } catch (_) {
-            msg.textContent += '；授权失败，请在管理员区重试';
+            msg.textContent += '；授权失败，请在发布/授权页重试';
           }
         }
         loadDocs();
@@ -161,11 +208,13 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // 对话页：消息气泡、连续多轮、思考过程与逐条反馈
+  // ---------------------------------------------------------------------------
+
   /**
    * 逐行解析 SSE：event: <name> / data: <json>。
-   *
-   * 冒号后的空格是可选的：Spring 的 SseEmitter 实际输出 "event:token" / "data:{...}"，
-   * 只认带空格的写法会让整条流静默失效（页面空白）。两种都兼容，data 只剥一个前导空格。
+   * 冒号后的空格是可选的：Spring 的 SseEmitter 输出 "event:token" / "data:{...}"。
    */
   async function readSse(response, onEvent) {
     const reader = response.body.getReader();
@@ -191,102 +240,205 @@
     }
   }
 
-  /** 提问：先流式追加；done 前禁用反馈；correction/refusal 整段替换。 */
+  /** 滚动到底部，让最新消息可见。 */
+  function scrollChat() {
+    const log = document.getElementById('chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  /** 在指定容器里渲染可点开的引用。 */
+  function renderCitations(container, items) {
+    container.textContent = '';
+    (items || []).forEach((c) => {
+      const a = document.createElement('a');
+      a.href = c.url;
+      a.textContent = '[' + c.docId + '#' + c.seq + ']';
+      container.appendChild(a);
+      container.appendChild(document.createTextNode(' '));
+    });
+  }
+
+  /** 创建一条助手消息骨架，返回后续更新需要的节点。 */
+  function createAssistantMessage(question) {
+    const log = document.getElementById('chat-log');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+    wrap.dataset.answerId = '';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    const thinking = document.createElement('details');
+    thinking.className = 'thinking';
+    thinking.hidden = true;
+    const summary = document.createElement('summary');
+    summary.textContent = '思考过程';
+    const pre = document.createElement('pre');
+    thinking.appendChild(summary);
+    thinking.appendChild(pre);
+
+    const text = document.createElement('div');
+    text.className = 'msg-text';
+
+    const cites = document.createElement('div');
+    cites.className = 'msg-cites citations';
+
+    const state = document.createElement('div');
+    state.className = 'hint msg-state';
+    state.textContent = '引用校验中…';
+
+    const feedback = document.createElement('div');
+    feedback.className = 'row msg-feedback';
+    feedback.hidden = true;
+    [['useful', '有用'], ['not_useful', '没用'], ['wrong_citation', '引用错了']]
+      .forEach(([verdict, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ghost';
+        b.dataset.verdict = verdict;
+        b.textContent = label;
+        feedback.appendChild(b);
+      });
+    const fbMsg = document.createElement('span');
+    fbMsg.className = 'hint';
+    feedback.appendChild(fbMsg);
+
+    bubble.appendChild(thinking);
+    bubble.appendChild(text);
+    bubble.appendChild(cites);
+    bubble.appendChild(state);
+    bubble.appendChild(feedback);
+    wrap.appendChild(bubble);
+    log.appendChild(wrap);
+    wrap.dataset.question = question;
+
+    const user = document.createElement('div');
+    user.className = 'msg user';
+    const ub = document.createElement('div');
+    ub.className = 'bubble';
+    ub.textContent = question;
+    user.appendChild(ub);
+    log.insertBefore(user, wrap);
+    scrollChat();
+
+    return { wrap, thinking, pre, text, cites, state, feedback, fbMsg };
+  }
+
+  /** 发送问题并流式更新当前助手气泡；每轮独立检索，不拼历史。 */
   function initAsk() {
     const form = document.getElementById('ask-form');
     if (!form) return;
-    let answerId = null;
+    const questionEl = document.getElementById('question');
+    const send = form.querySelector('button[type="submit"]');
+
+    // Enter 发送，Shift+Enter 换行；中文输入法组合中不发送
+    questionEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const question = document.getElementById('question').value.trim();
-      if (!question) return;
-      const box = document.getElementById('answer');
-      const cites = document.getElementById('citations');
-      const state = document.getElementById('answer-state');
-      const fb = document.getElementById('feedback');
-      box.textContent = '';
-      cites.textContent = '';
-      fb.hidden = true;
-      state.hidden = false;
-      let text = '';
+      const question = questionEl.value.trim();
+      if (!question || send.disabled) return;
+      document.getElementById('chat-empty')?.remove();
+      questionEl.value = '';
+      const thinkingOn = document.getElementById('thinking').checked;
+      const msg = createAssistantMessage(question);
+      let answer = '';
+      send.disabled = true;
+
       try {
         const res = await fetch('/api/v1/ask/stream', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf() },
-          body: JSON.stringify({ question })
+          body: JSON.stringify({ question, thinking: thinkingOn })
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         await readSse(res, (name, data) => {
-          if (name === 'token') {
-            text += data.text;
-            box.textContent = text;           // textContent：不解析 HTML，天然防 XSS
+          if (name === 'thinking') {
+            msg.thinking.hidden = false;
+            msg.pre.textContent += data.text || '';
+            msg.thinking.querySelector('summary').textContent = '思考过程（' + msg.pre.textContent.length + ' 字）';
+            scrollChat();
+          } else if (name === 'token') {
+            answer += data.text || '';
+            msg.text.textContent = answer;           // textContent：不解析 HTML，天然防 XSS
+            scrollChat();
           } else if (name === 'correction') {
-            text = data.answer;               // 整段替换，不是追加
-            box.textContent = text;
+            answer = data.answer || '';
+            msg.text.textContent = answer;           // 整段替换，不是追加
+            scrollChat();
           } else if (name === 'refusal') {
-            text = '资料中没有可支撑该问题的内容。';
-            box.textContent = text;
-            fb.hidden = true;
+            answer = '资料中没有可支撑该问题的内容。';
+            msg.text.textContent = answer;
+            msg.wrap.classList.add('refused');
+            msg.state.hidden = true;
+            msg.feedback.hidden = true;
+            scrollChat();
           } else if (name === 'unavailable') {
             // 已收到部分 token 后上游失败：保留已显示内容并明确标记未完成，不启用反馈
-            text = text + '\n\n[回答未完成：服务异常，请稍后重试]';
-            box.textContent = text;
-            fb.hidden = true;
+            answer = answer
+              ? answer + '\n\n[回答未完成：服务异常，请稍后重试]'
+              : '回答未完成：服务异常，请稍后重试';
+            msg.text.textContent = answer;
+            msg.wrap.classList.add('error');
+            msg.state.hidden = true;
+            msg.feedback.hidden = true;
+            scrollChat();
           } else if (name === 'citations') {
-            cites.textContent = '';
-            (data.items || []).forEach((c) => {
-              const a = document.createElement('a');
-              a.href = c.url;
-              a.textContent = '[' + c.docId + '#' + c.seq + ']';
-              cites.appendChild(a);
-              cites.appendChild(document.createTextNode(' '));
-            });
+            renderCitations(msg.cites, data.items);
+            scrollChat();
           } else if (name === 'done') {
-            answerId = data.answerId;
-            state.hidden = true;               // 校验结束，允许反馈
-            fb.hidden = data.citationCheck === 'refused' || data.citationCheck === 'unavailable';
+            msg.wrap.dataset.answerId = data.answerId || '';
+            msg.state.hidden = true;
+            msg.feedback.hidden = data.citationCheck === 'refused'
+              || data.citationCheck === 'unavailable';
+            scrollChat();
           }
         });
       } catch (_) {
-        state.hidden = true;
-        box.textContent = '请求失败，请稍后重试';
+        msg.text.textContent = '请求失败，请稍后重试';
+        msg.wrap.classList.add('error');
+        msg.state.hidden = true;
+        msg.feedback.hidden = true;
+      } finally {
+        send.disabled = false;
+        questionEl.focus();
       }
-      form.dataset.answerId = answerId || '';
     });
   }
 
-  /** 反馈：同一回答只成功一次，重复会收到 409。 */
+  /** 反馈：每条助手消息独立；同一回答只成功一次，重复会收到 409。 */
   function initFeedback() {
-    const wrap = document.getElementById('feedback');
-    if (!wrap) return;
-    wrap.addEventListener('click', async (e) => {
+    const log = document.getElementById('chat-log');
+    if (!log) return;
+    log.addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-verdict]');
       if (!btn) return;
-      const answerId = document.getElementById('ask-form').dataset.answerId;
-      if (!answerId) return;
-      const msg = document.getElementById('feedback-msg');
+      const feedback = btn.closest('.msg-feedback');
+      const wrap = btn.closest('.msg.assistant');
+      const answerId = wrap && wrap.dataset.answerId;
+      if (!feedback || !answerId) return;
+      const hint = feedback.querySelector('.hint');
       try {
         await api('/api/v1/feedback', {
           method: 'POST',
-          body: JSON.stringify({ answerId: answerId, verdict: btn.dataset.verdict })
+          body: JSON.stringify({ answerId, verdict: btn.dataset.verdict })
         });
-        msg.textContent = '已记录，谢谢';
+        hint.textContent = '已记录，谢谢';
       } catch (err) {
-        msg.textContent = err.message === 'HTTP 409' ? '已反馈过' : '反馈失败';
+        hint.textContent = err.message === 'HTTP 409' ? '已反馈过' : '反馈失败';
       }
     });
   }
 
-  /** 退出：清会话并回登录页。 */
-  function initLogout() {
-    const btn = document.getElementById('logout');
-    if (!btn) return;
-    btn.addEventListener('click', async () => {
-      try { await api('/api/v1/auth/logout', { method: 'POST' }); } catch (_) { /* 忽略 */ }
-      location.assign('/login');
-    });
-  }
+  // ---------------------------------------------------------------------------
+  // 发布/授权页
+  // ---------------------------------------------------------------------------
 
   /** 渲染授权名单；空名单也要给明确提示。 */
   function renderAcl(items) {
@@ -335,7 +487,6 @@
             body: JSON.stringify({ published: action === 'publish' })
           });
           msg.textContent = action === 'publish' ? '已发布' : '已下线';
-          loadDocs();
           return;
         }
         if (action === 'acl') {
@@ -363,14 +514,22 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // 初始化：按页面存在的元素决定启用哪些模块
+  // ---------------------------------------------------------------------------
   initLogin();
   initPassword();
+  initLogout();
   if (document.getElementById('doc-list')) {
+    initDocFilter();
     initUpload();
+    loadDocs();
+  }
+  if (document.getElementById('ask-form')) {
     initAsk();
     initFeedback();
+  }
+  if (document.getElementById('publish-form')) {
     initPublish();
-    initLogout();
-    loadDocs();
   }
 })();

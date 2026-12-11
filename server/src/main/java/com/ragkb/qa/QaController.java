@@ -43,8 +43,8 @@ public class QaController {
         this.audit = audit;
     }
 
-    /** 请求体：问题。 */
-    public record AskRequest(String question) {}
+    /** 请求体：问题与可选的思考模式。 */
+    public record AskRequest(String question, Boolean thinking) {}
 
     /**
      * 流式问答。返回 SseEmitter，事件类型见 api/openapi.yaml。
@@ -58,6 +58,7 @@ public class QaController {
         String username = (String) req.getAttribute("username");
         String role = (String) req.getAttribute("role");
         String question = body == null || body.question() == null ? "" : body.question().trim();
+        boolean thinking = body != null && Boolean.TRUE.equals(body.thinking());
         SseEmitter emitter = new SseEmitter(60_000L);
         AtomicBoolean cancelled = new AtomicBoolean(false);
         // 连接结束（正常/超时/异常）都视为取消：生成端据此停止读上游
@@ -66,7 +67,7 @@ public class QaController {
         emitter.onError(e -> cancelled.set(true));
         pool.submit(() -> {
             try {
-                qa.stream(question, uid, username, role, new SseEventSink(emitter), cancelled);
+                qa.stream(question, uid, username, role, new SseEventSink(emitter), cancelled, thinking);
             } catch (Exception e) {
                 try {
                     emitter.completeWithError(e);

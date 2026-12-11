@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>资料 · RAG 知识库</title>
+  <link rel="stylesheet" th:href="@{/app.css}">
+  <script th:src="@{/console.js}" defer></script>
+</head>
+<body class="app">
+<header class="bar">
+  <strong>RAG 知识库</strong>
+  <nav class="nav">
+    <a href="/console">对话</a>
+    <a href="/documents" class="active">资料</a>
+    <a href="/admin/docs" th:if="${isAdmin}">发布 / 授权</a>
+  </nav>
+  <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
+  <button id="logout" type="button" class="ghost">退出</button>
+</header>
+
+<main class="single">
+  <section class="card">
+    <h2>资料</h2>
+    <form id="upload-form" class="stack" th:if="${canUpload}">
+      <input id="file" type="file" accept=".txt,.md" required>
+      <input id="upload-grant" type="text" th:if="${isAdmin}"
+             placeholder="授权给（用户名，逗号分隔；可留空）">
+      <button type="submit">上传</button>
+      <p id="upload-msg" class="hint" role="status"></p>
+    </form>
+    <p class="hint" th:unless="${canUpload}">客户账号只能查看已授权且已发布的资料；需要上传请联系管理员。</p>
+    <input id="doc-filter" type="text" placeholder="筛选标题或 docId">
+    <ul id="doc-list" class="list"></ul>
+    <p class="hint">状态为“处理中”时每 2 秒自动刷新；仅显示你有权查看的资料。</p>
+  </section>
+</main>
+</body>
+</html>

@@ -133,6 +133,16 @@ class QaPipelineTest {
                     }
                     return "qwen-plus";
                 }
+
+                @Override
+                public String stream(List<Map<String, String>> messages, int maxTokens, boolean thinking,
+                                     AtomicBoolean cancelled, Consumer<String> onThinking,
+                                     Consumer<String> onToken) throws LlmClient.LlmException {
+                    if (thinking) {
+                        onThinking.accept("思考：先看资料");
+                    }
+                    return stream(messages, maxTokens, cancelled, onToken);
+                }
             };
         }
     }
@@ -301,6 +311,20 @@ class QaPipelineTest {
         assertThat(sink.names).doesNotContain("citations");
         assertThat(sink.first("done")).contains("refused");
         assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("refused");
+    }
+
+    /** 思考模式：thinking 事件先于正式 token，且思考内容不进入答案/引用。 */
+    @Test
+    void thinkingModeEmitsThinkingEventBeforeAnswer() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("结论 [ext-doc#0]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink,
+                new AtomicBoolean(false), true);
+        assertThat(sink.names).contains("thinking", "token", "done");
+        assertThat(sink.names.indexOf("thinking")).isLessThan(sink.names.indexOf("token"));
+        assertThat(sink.first("thinking")).contains("思考：先看资料");
+        assertThat(sink.first("token")).doesNotContain("思考：先看资料");
     }
 
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */

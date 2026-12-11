@@ -51,3 +51,73 @@ textarea, input[type=text], input[type=password], input[type=file] { width:100%;
 button { padding:8px 14px; border:1px solid #1f6feb; background:#1f6feb; color:#fff; border-radius:6px; cursor:pointer; }
 button.ghost { background:#fff; color:#1f6feb; }
 button[data-verdict] { background:#fff; color:#1f2328; border-color:#d0d7de; }
+
+/* 登录页之外的页面：顶栏 + 内容，不再整体居中 */
+body.app { display:block; }
+.nav { display:flex; gap:14px; align-items:center; }
+.nav a { color:#1f6feb; text-decoration:none; font-size:14px; }
+.nav a.active { color:#1f2328; font-weight:600; }
+.bar { position:sticky; top:0; z-index:5; }
+
+/* 单栏页：资料 / 发布授权 */
+.single { padding:16px; }
+.single .card { width:min(980px, 96vw); margin:0 auto; }
+
+/* 对话页 */
+.chat-page { padding:16px; }
+.chat-card {
+  width:min(900px, 96vw);
+  margin:0 auto;
+  height:calc(100vh - 96px);
+  display:flex;
+  flex-direction:column;
+}
+.chat-log {
+  flex:1;
+  overflow-y:auto;
+  padding:4px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.msg { display:flex; }
+.msg.user { justify-content:flex-end; }
+.msg .bubble {
+  max-width:78%;
+  padding:10px 12px;
+  border-radius:10px;
+  background:#f0f1f3;
+  white-space:pre-wrap;
+  line-height:1.7;
+  font-size:14px;
+}
+.msg.user .bubble { background:#1f6feb; color:#fff; }
+.msg.assistant .bubble { background:#fff; border:1px solid #e5e7eb; }
+.msg.refused .bubble, .msg.error .bubble { border-color:#f0c2bd; background:#fff7f6; }
+.msg-text { white-space:pre-wrap; }
+.msg-cites { margin-top:8px; font-size:13px; }
+.msg-state { margin-top:6px; }
+.msg-feedback { margin-top:8px; }
+.thinking { margin-bottom:8px; font-size:13px; color:#656d76; }
+.thinking summary { cursor:pointer; }
+.thinking pre {
+  white-space:pre-wrap;
+  max-height:180px;
+  overflow:auto;
+  background:#f6f8fa;
+  padding:8px;
+  border-radius:6px;
+}
+.chat-input {
+  border-top:1px solid #e5e7eb;
+  padding-top:10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.chat-tools { display:flex; justify-content:space-between; align-items:center; }
+.check { font-size:13px; color:#656d76; display:flex; gap:6px; align-items:center; }
+.chat-send { display:flex; gap:8px; align-items:flex-end; }
+.chat-send textarea { resize:vertical; min-height:48px; }
+.chat-send button { white-space:nowrap; }
+.mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; }

@@ -77,6 +77,13 @@ public class DashScopeLlmClient implements LlmClient {
     @Override
     public String stream(List<Map<String, String>> messages, int maxTokens, AtomicBoolean cancelled,
                          Consumer<String> onToken) throws LlmException {
+        return stream(messages, maxTokens, false, cancelled, token -> { }, onToken);
+    }
+
+    @Override
+    public String stream(List<Map<String, String>> messages, int maxTokens, boolean thinking,
+                         AtomicBoolean cancelled, Consumer<String> onThinking, Consumer<String> onToken)
+            throws LlmException {
         if (base.isBlank() || key.isBlank()) {
             throw new LlmException("生成配置缺失", null);
         }
@@ -89,17 +96,22 @@ public class DashScopeLlmClient implements LlmClient {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             java.util.concurrent.atomic.AtomicInteger emitted = new java.util.concurrent.atomic.AtomicInteger();
             try {
-                String used = doStream(messages, maxTokens, cancelled, token -> {
-                    emitted.incrementAndGet();
-                    onToken.accept(token);
-                });
+                String used = doStream(messages, maxTokens, thinking, cancelled,
+                        reasoning -> {
+                            emitted.incrementAndGet();
+                            onThinking.accept(reasoning);
+                        },
+                        token -> {
+                            emitted.incrementAndGet();
+                            onToken.accept(token);
+                        });
                 consecutiveFailures.set(0);
                 // 试探成功：真正关闭熔断，后续失败重新从阈值累计
                 openUntil = 0;
                 return used;
             } catch (LlmException e) {
                 last = e;
-                // 已经下发过 token 时重试会造成重复文本，直接失败
+                // 已经下发过思考或 token 时重试会造成重复文本，直接失败
                 if (emitted.get() > 0 || attempt == MAX_ATTEMPTS) {
                     break;
                 }
@@ -114,14 +126,15 @@ public class DashScopeLlmClient implements LlmClient {
         throw last == null ? new LlmException("生成失败", null) : last;
     }
 
-    /** 单次请求：10s 超时，流式读取。 */
-    private String doStream(List<Map<String, String>> messages, int maxTokens, AtomicBoolean cancelled,
+    /** 单次请求：流式读取；thinking=true 时把 reasoning_content 与 content 分开回调。 */
+    private String doStream(List<Map<String, String>> messages, int maxTokens, boolean thinking,
+                            AtomicBoolean cancelled, Consumer<String> onThinking,
                             Consumer<String> onToken) throws LlmException {
         try {
             Map<String, Object> body = Map.of(
                     "model", model,
                     "messages", messages,
-                    "enable_thinking", false,
+                    "enable_thinking", thinking,
                     "max_tokens", maxTokens,
                     "temperature", 0.2,
                     "stream", true);
@@ -160,9 +173,14 @@ public class DashScopeLlmClient implements LlmClient {
                         break;
                     }
                     JsonNode node = om.readTree(data);
-                    JsonNode delta = node.path("choices").path(0).path("delta").path("content");
-                    if (!delta.isMissingNode() && !delta.isNull() && !delta.asText().isEmpty()) {
-                        onToken.accept(delta.asText());
+                    JsonNode delta = node.path("choices").path(0).path("delta");
+                    JsonNode reasoning = delta.path("reasoning_content");
+                    if (!reasoning.isMissingNode() && !reasoning.isNull() && !reasoning.asText().isEmpty()) {
+                        onThinking.accept(reasoning.asText());
+                    }
+                    JsonNode content = delta.path("content");
+                    if (!content.isMissingNode() && !content.isNull() && !content.asText().isEmpty()) {
+                        onToken.accept(content.asText());
                     }
                 }
             }

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>发布 / 授权 · RAG 知识库</title>
+  <link rel="stylesheet" th:href="@{/app.css}">
+  <script th:src="@{/console.js}" defer></script>
+</head>
+<body class="app">
+<header class="bar">
+  <strong>RAG 知识库</strong>
+  <nav class="nav">
+    <a href="/console">对话</a>
+    <a href="/documents">资料</a>
+    <a href="/admin/docs" class="active">发布 / 授权</a>
+  </nav>
+  <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
+  <button id="logout" type="button" class="ghost">退出</button>
+</header>
+
+<main class="single">
+  <section class="card">
+    <h2>发布 / 授权</h2>
+    <form id="publish-form" class="stack">
+      <input id="publish-doc" type="text" placeholder="资料 docId" required>
+      <input id="acl-users" type="text" placeholder="授权用户名，逗号分隔">
+      <div class="row">
+        <button type="submit" data-action="publish">发布</button>
+        <button type="submit" data-action="unpublish" class="ghost">下线</button>
+        <button type="submit" data-action="acl" class="ghost">查看授权</button>
+      </div>
+      <div class="row">
+        <button type="submit" data-action="grant" class="ghost">授权</button>
+        <button type="submit" data-action="revoke" class="ghost">取消授权</button>
+      </div>
+      <p id="publish-msg" class="hint" role="status"></p>
+      <ul id="acl-items" class="list"></ul>
+    </form>
+    <p class="hint">docId 可在“资料”页查看；客户仍需 external + 已发布 + ACL 三者同时满足。</p>
+  </section>
+</main>
+</body>
+</html>

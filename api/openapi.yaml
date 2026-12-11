@@ -229,6 +229,7 @@ paths:
       summary: 流式问答（SSE）
       description: |
         事件类型与顺序：
+        - `thinking`：仅当请求 `thinking=true` 且模型返回 `reasoning_content` 时下发，`text` 为思考增量；不属于正式回答，不参与引用校验与 TTFT；
         - `token`：逐段文本，**首个 token 必须在生成开始时立即下发**，不得等全文完成；
         - `citations`：生成结束后下发，`items` 为本次引用的块（docId/seq/title/url）；
         - `correction`：引用越界且重答成功时下发，前端必须**替换**已显示回答；
@@ -460,6 +461,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        thinking:
+          type: boolean
+          default: false
+          description: 是否开启模型思考；开启后以 `thinking` 事件流式返回 reasoning_content，正式回答仍走 token
         topK:
           type: integer
           minimum: 1
@@ -535,13 +540,13 @@ components:
       properties:
         event:
           type: string
-          enum: [token, citations, correction, refusal, done]
+          enum: [thinking, token, citations, correction, refusal, done]
         data:
           type: object
           properties:
             text:
               type: string
-              description: token 事件
+              description: token/thinking 事件的文本增量
             items:
               type: array
               description: citations 事件的引用列表

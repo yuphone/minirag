@@ -3,65 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>工作台 · RAG 知识库</title>
+  <title>对话 · RAG 知识库</title>
   <link rel="stylesheet" th:href="@{/app.css}">
   <script th:src="@{/console.js}" defer></script>
 </head>
-<body>
+<body class="app">
 <header class="bar">
   <strong>RAG 知识库</strong>
+  <nav class="nav">
+    <a href="/console" class="active">对话</a>
+    <a href="/documents">资料</a>
+    <a href="/admin/docs" th:if="${isAdmin}">发布 / 授权</a>
+  </nav>
   <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
   <button id="logout" type="button" class="ghost">退出</button>
 </header>
 
-<main class="grid">
-  <section class="card">
-    <h2>资料</h2>
-    <form id="upload-form" class="stack" th:if="${canUpload}">
-      <input id="file" type="file" accept=".txt,.md" required>
-      <input id="upload-grant" type="text" th:if="${isAdmin}"
-             placeholder="授权给（用户名，逗号分隔；可留空）">
-      <button type="submit">上传</button>
-      <p id="upload-msg" class="hint" role="status"></p>
-    </form>
-    <p class="hint" th:unless="${canUpload}">客户账号只能查看已授权且已发布的资料；需要上传请联系管理员。</p>
-    <ul id="doc-list" class="list"></ul>
-    <p class="hint">状态为“处理中”时每 2 秒自动刷新；仅显示你有权查看的资料。</p>
-  </section>
-
-  <section class="card">
-    <h2>提问</h2>
-    <form id="ask-form" class="stack">
-      <textarea id="question" rows="3" maxlength="200" placeholder="用一句话描述你的问题" required></textarea>
-      <button type="submit">提问</button>
-    </form>
-    <div id="answer-state" class="hint" hidden>引用校验中，暂不可复制或反馈…</div>
-    <div id="answer" class="answer" aria-live="polite"></div>
-    <div id="citations" class="citations"></div>
-    <div id="feedback" class="row" hidden>
-      <button type="button" data-verdict="useful">有用</button>
-      <button type="button" data-verdict="not_useful">没用</button>
-      <button type="button" data-verdict="wrong_citation">引用错了</button>
-      <span id="feedback-msg" class="hint"></span>
+<main class="chat-page">
+  <section class="card chat-card">
+    <div id="chat-log" class="chat-log" aria-live="polite">
+      <p class="hint" id="chat-empty">输入问题开始对话；每轮独立检索当前资料。</p>
     </div>
-  </section>
-
-  <section class="card" th:if="${isAdmin}" data-testid="publish-actions">
-    <h2>发布 / 授权（管理员）</h2>
-    <form id="publish-form" class="stack">
-      <input id="publish-doc" type="text" placeholder="资料 docId" required>
-      <input id="acl-users" type="text" placeholder="授权用户名，逗号分隔">
-      <div class="row">
-        <button type="submit" data-action="publish">发布</button>
-        <button type="submit" data-action="unpublish" class="ghost">下线</button>
-        <button type="submit" data-action="acl" class="ghost">查看授权</button>
+    <form id="ask-form" class="chat-input">
+      <div class="chat-tools">
+        <label class="check"><input type="checkbox" id="thinking" checked> 思考模式</label>
+        <span class="hint">Enter 发送，Shift+Enter 换行</span>
       </div>
-      <div class="row">
-        <button type="submit" data-action="grant" class="ghost">授权</button>
-        <button type="submit" data-action="revoke" class="ghost">取消授权</button>
+      <div class="chat-send">
+        <textarea id="question" rows="2" maxlength="200" placeholder="输入问题" required></textarea>
+        <button type="submit">发送</button>
       </div>
-      <p id="publish-msg" class="hint" role="status"></p>
-      <ul id="acl-items" class="list"></ul>
     </form>
   </section>
 </main>

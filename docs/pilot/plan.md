@@ -17,7 +17,7 @@
 - 已就位：`data/real-corpus/` 下 **400 份**真实文档（200 `.txt` / 200 `.md`，6 个部门，全部 UTF-8，最大约 8.4KB，均小于 2MB）。
 - 种子只取 **50–100 份**：按人力资源部、行政部、财务部、采购部、销售部、总裁办分层；优先选能覆盖 `docs/pilot/questions-50.md` 的制度，确保**每题至少 1 篇 gold 文档在种子里**，再补 10–50 篇做干扰与泛化。
 - 可见性：默认 `internal`；另选 5–10 份标 `external` 但 `published=false`，用于验证发布/下线流程，不对外可见。
-- 上传：内部账号走 `POST /api/v1/documents`；上传后确认 `ready`，抽查 10 篇引用能回到原文。
+- 上传：工作台顶部“资料”页（`/documents`），或直接 `POST /api/v1/documents`；上传后确认 `ready`，抽查 10 篇引用能回到原文。
 - 批量入库：用 `eval/upload_corpus.py`（上传 → 等 `ready` → 授权 → 写 manifest）；例如按部门分批：
   `PILOT_ADMIN_PASSWORD='…' python3 eval/upload_corpus.py --match 人力资源部 --grant pilot_admin,pilot_internal`。
   单份上传也可在页面“授权给”里填用户名，上传成功后自动授权。

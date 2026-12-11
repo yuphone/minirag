@@ -89,6 +89,21 @@ public class QaService {
      */
     public void stream(String question, long userId, String username, String role, EventSink sink,
                        AtomicBoolean cancelled) {
+        stream(question, userId, username, role, sink, cancelled, false);
+    }
+
+    /**
+     * 执行一次问答并把 SSE 事件写给前端。
+     *
+     * @param question 问题
+     * @param userId   账号 id
+     * @param username 账号名（审计用）
+     * @param role     角色（决定可见范围）
+     * @param sink   事件出口；客户端断开时由控制器把 cancelled 置 true（见 controller）
+     * @param thinking 是否开启模型思考；思考内容作为独立 thinking 事件下发，不计入答案与 TTFT
+     */
+    public void stream(String question, long userId, String username, String role, EventSink sink,
+                       AtomicBoolean cancelled, boolean thinking) {
         long t0 = System.currentTimeMillis();
         long retrievalMs = 0;
         long rerankMs = 0;
@@ -156,11 +171,13 @@ public class QaService {
         StringBuilder full = new StringBuilder();
         long generationStart = System.currentTimeMillis();
         try {
-            String model = llm.stream(messages, MAX_TOKENS, cancelled, token -> {
-                firstTokenAt.compareAndSet(-1, System.currentTimeMillis());
-                full.append(token);
-                send(sink, "token", Map.of("text", token));
-            });
+            String model = llm.stream(messages, MAX_TOKENS, thinking, cancelled,
+                    reasoning -> send(sink, "thinking", Map.of("text", reasoning)),
+                    token -> {
+                        firstTokenAt.compareAndSet(-1, System.currentTimeMillis());
+                        full.append(token);
+                        send(sink, "token", Map.of("text", token));
+                    });
             // LLM 首字只算生成段，不含检索与重排；整段耗时另由 totalMs 表达
             long firstMs = firstTokenAt.get() < 0 ? -1 : firstTokenAt.get() - generationStart;
             if (cancelled.get()) {
