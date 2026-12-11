@@ -38,24 +38,40 @@ public class DashScopeLlmClient implements LlmClient {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final ObjectMapper om = new ObjectMapper();
     /** 连接 2s；首字 8s（等响应头）；总时长 60s（长答案不能被 10s 截断）。 */
-    private static final Duration FIRST_BYTE_TIMEOUT = Duration.ofSeconds(8);
-    private static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(60);
+    static final Duration FIRST_BYTE_TIMEOUT = Duration.ofSeconds(8);
+    static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(60);
     /** 最多尝试两次（首次 + 一次重试）；已下发 token 后不再重试，避免重复文本。 */
-    private static final int MAX_ATTEMPTS = 2;
+    static final int MAX_ATTEMPTS = 2;
     /** 连续失败达到该次数后熔断。 */
-    private static final int BREAKER_THRESHOLD = 3;
+    static final int BREAKER_THRESHOLD = 3;
     /** 熔断持续时长；期间快速失败，不排队。 */
-    private static final Duration BREAKER_OPEN = Duration.ofSeconds(30);
+    static final Duration BREAKER_OPEN = Duration.ofSeconds(30);
     private final java.util.concurrent.atomic.AtomicInteger consecutiveFailures =
             new java.util.concurrent.atomic.AtomicInteger();
     private volatile long openUntil = 0;
+    /** 实际生效的超时与熔断参数；生产走默认值，测试可注入短值。 */
+    private final Duration firstByteTimeout;
+    private final Duration totalTimeout;
+    private final Duration breakerOpen;
+    private final int breakerThreshold;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public DashScopeLlmClient(@Value("${ragkb.bailian.base:}") String base,
                               @Value("${ragkb.bailian.key:}") String key,
                               @Value("${ragkb.bailian.llm-model:qwen-plus}") String model) {
+        this(base, key, model, FIRST_BYTE_TIMEOUT, TOTAL_TIMEOUT, BREAKER_OPEN, BREAKER_THRESHOLD);
+    }
+
+    /** 测试用构造：只缩短等待时间，语义与生产构造完全一致。 */
+    DashScopeLlmClient(String base, String key, String model, Duration firstByteTimeout,
+                       Duration totalTimeout, Duration breakerOpen, int breakerThreshold) {
         this.base = base;
         this.key = key;
         this.model = model;
+        this.firstByteTimeout = firstByteTimeout;
+        this.totalTimeout = totalTimeout;
+        this.breakerOpen = breakerOpen;
+        this.breakerThreshold = breakerThreshold;
     }
 
     @Override
@@ -78,6 +94,8 @@ public class DashScopeLlmClient implements LlmClient {
                     onToken.accept(token);
                 });
                 consecutiveFailures.set(0);
+                // 试探成功：真正关闭熔断，后续失败重新从阈值累计
+                openUntil = 0;
                 return used;
             } catch (LlmException e) {
                 last = e;
@@ -88,10 +106,10 @@ public class DashScopeLlmClient implements LlmClient {
                 log.warn("llm attempt {} failed, retrying once: {}", attempt, e.getMessage());
             }
         }
-        if (probing || consecutiveFailures.incrementAndGet() >= BREAKER_THRESHOLD) {
-            openUntil = System.currentTimeMillis() + BREAKER_OPEN.toMillis();
+        if (probing || consecutiveFailures.incrementAndGet() >= breakerThreshold) {
+            openUntil = System.currentTimeMillis() + breakerOpen.toMillis();
             consecutiveFailures.set(0);
-            log.warn("llm circuit opened for {}s", BREAKER_OPEN.toSeconds());
+            log.warn("llm circuit opened for {}s", breakerOpen.toSeconds());
         }
         throw last == null ? new LlmException("生成失败", null) : last;
     }
@@ -108,19 +126,19 @@ public class DashScopeLlmClient implements LlmClient {
                     "temperature", 0.2,
                     "stream", true);
             HttpRequest req = HttpRequest.newBuilder(URI.create(base.replaceAll("/$", "") + "/chat/completions"))
-                    .timeout(TOTAL_TIMEOUT)
+                    .timeout(totalTimeout)
                     .header("Authorization", "Bearer " + key)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(om.writeValueAsString(body)))
                     .build();
-            long deadline = System.currentTimeMillis() + TOTAL_TIMEOUT.toMillis();
+            long deadline = System.currentTimeMillis() + totalTimeout.toMillis();
             HttpResponse<java.io.InputStream> res;
             try {
-                // 只对"等响应头"施加 8s 首字超时，正文读取仍受 60s 总时长约束
+                // 只对"等响应头"施加首字超时，正文读取仍受总时长约束
                 res = http.sendAsync(req, HttpResponse.BodyHandlers.ofInputStream())
-                        .get(FIRST_BYTE_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                        .get(firstByteTimeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
             } catch (java.util.concurrent.TimeoutException te) {
-                throw new LlmException("首字超时: " + FIRST_BYTE_TIMEOUT.toSeconds() + "s", te);
+                throw new LlmException("首字超时: " + firstByteTimeout.toMillis() + "ms", te);
             }
             if (res.statusCode() != 200) {
                 throw new LlmException("HTTP " + res.statusCode(), null);
@@ -129,7 +147,7 @@ public class DashScopeLlmClient implements LlmClient {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (System.currentTimeMillis() > deadline) {
-                        throw new LlmException("生成总时长超时: " + TOTAL_TIMEOUT.toSeconds() + "s", null);
+                        throw new LlmException("生成总时长超时: " + totalTimeout.toSeconds() + "s", null);
                     }
                     if (cancelled.get()) {
                         break;                                  // 客户端已断开：停止读取，释放连接
