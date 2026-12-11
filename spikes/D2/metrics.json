@@ -1,0 +1,288 @@
+{
+  "chunk": 250,
+  "overlap": 25,
+  "embedding_model": "text-embedding-v4",
+  "batch_probe": [
+    {
+      "n": 25,
+      "ok": false,
+      "err": "http=400 {\"error\":{\"message\":\"<400> InternalError.Algo.InvalidParameter: Value error, batch size is invalid, it should not be larger than 10.: input.contents\",\"type\":\"InvalidParameter\",\"param\":null,\"code\":\"Inv"
+    },
+    {
+      "n": 10,
+      "ok": true,
+      "err": null
+    }
+  ],
+  "batch_limit": 10,
+  "batch_sizes_used": {
+    "3": 4,
+    "2": 22
+  },
+  "api_calls": 26,
+  "failed_batches": 0,
+  "rows": 56,
+  "docs_in_db": 26,
+  "docs": [
+    {
+      "doc": "account-open.md",
+      "chars": 519,
+      "chunks": 3,
+      "embedded": 3,
+      "tokens": 337,
+      "elapsed_s": 0.31,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "backup.md",
+      "chars": 422,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 288,
+      "elapsed_s": 0.34,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "change.md",
+      "chars": 402,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 265,
+      "elapsed_s": 0.27,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "contract.md",
+      "chars": 422,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 305,
+      "elapsed_s": 0.28,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "cs.md",
+      "chars": 348,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 230,
+      "elapsed_s": 0.41,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "deploy.md",
+      "chars": 432,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 304,
+      "elapsed_s": 0.29,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "drill.md",
+      "chars": 363,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 252,
+      "elapsed_s": 0.29,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "expense.md",
+      "chars": 396,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 269,
+      "elapsed_s": 0.26,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "export.md",
+      "chars": 470,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 321,
+      "elapsed_s": 0.3,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "faq.md",
+      "chars": 404,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 270,
+      "elapsed_s": 0.7,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "incident.md",
+      "chars": 436,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 283,
+      "elapsed_s": 0.33,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "invoice.md",
+      "chars": 555,
+      "chunks": 3,
+      "embedded": 3,
+      "tokens": 399,
+      "elapsed_s": 0.31,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "log.md",
+      "chars": 405,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 283,
+      "elapsed_s": 0.3,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "manual.md",
+      "chars": 420,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 295,
+      "elapsed_s": 0.25,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "monitor.md",
+      "chars": 381,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 279,
+      "elapsed_s": 0.28,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "offboard.md",
+      "chars": 401,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 265,
+      "elapsed_s": 0.29,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "onboard.md",
+      "chars": 409,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 280,
+      "elapsed_s": 0.26,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "permission.md",
+      "chars": 506,
+      "chunks": 3,
+      "embedded": 3,
+      "tokens": 357,
+      "elapsed_s": 0.31,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "purchase.md",
+      "chars": 433,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 285,
+      "elapsed_s": 0.28,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "quote.md",
+      "chars": 459,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 312,
+      "elapsed_s": 0.29,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "refund.md",
+      "chars": 645,
+      "chunks": 3,
+      "embedded": 3,
+      "tokens": 443,
+      "elapsed_s": 0.29,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "residency.md",
+      "chars": 399,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 269,
+      "elapsed_s": 0.27,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "security.md",
+      "chars": 447,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 306,
+      "elapsed_s": 0.3,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "sla.md",
+      "chars": 457,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 302,
+      "elapsed_s": 0.31,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "training.md",
+      "chars": 415,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 273,
+      "elapsed_s": 0.44,
+      "calls": 1,
+      "errors": []
+    },
+    {
+      "doc": "vendor.md",
+      "chars": 372,
+      "chunks": 2,
+      "embedded": 2,
+      "tokens": 253,
+      "elapsed_s": 0.25,
+      "calls": 1,
+      "errors": []
+    }
+  ]
+}

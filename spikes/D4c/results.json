@@ -1,0 +1,845 @@
+[
+  {
+    "q": "服务开通后多久内可以全额退款？",
+    "expected": "refund",
+    "model": "qwen4-max",
+    "ttft": 0.804,
+    "total": 1.563,
+    "in": 496,
+    "out": 85,
+    "rerun": false,
+    "cites": [
+      "refund#0",
+      "refund#0",
+      "refund#1"
+    ],
+    "top3": [
+      "refund#0",
+      "refund#1",
+      "refund#2"
+    ],
+    "answer": "根据客户退款处理规程，服务开通后**七日内**可全额退款。[refund#0]\n\n超过七日则按未使用月份折算，且需扣除已发生的实施费用。[refund#0]\n\n另外，若退款是因我方交付延期导致的，则不受七日限制，且不收实施费用（此类情形须附项目延期记录，由交付负责人签字）。[refund#1]",
+    "err": null
+  },
+  {
+    "q": "服务开通后多久内可以全额退款？",
+    "expected": "refund",
+    "model": "qwen-plus",
+    "ttft": 0.359,
+    "total": 0.666,
+    "in": 532,
+    "out": 14,
+    "rerun": false,
+    "cites": [
+      "refund#0"
+    ],
+    "top3": [
+      "refund#0",
+      "refund#1",
+      "refund#2"
+    ],
+    "answer": "服务开通后七日内可以全额退款 [refund#0]。",
+    "err": null
+  },
+  {
+    "q": "退款超过五万元由谁复核、要几天？",
+    "expected": "refund",
+    "model": "qwen4-max",
+    "ttft": 1.011,
+    "total": 1.272,
+    "in": 498,
+    "out": 31,
+    "rerun": false,
+    "cites": [
+      "refund#0",
+      "refund#2"
+    ],
+    "top3": [
+      "refund#2",
+      "refund#0",
+      "refund#1"
+    ],
+    "answer": "退款金额超过五万元的，须由**财务负责人复核**，复核时限为**三个工作日**。[refund#0][refund#2]",
+    "err": null
+  },
+  {
+    "q": "退款超过五万元由谁复核、要几天？",
+    "expected": "refund",
+    "model": "qwen-plus",
+    "ttft": 0.342,
+    "total": 0.856,
+    "in": 535,
+    "out": 24,
+    "rerun": false,
+    "cites": [
+      "refund#0"
+    ],
+    "top3": [
+      "refund#2",
+      "refund#0",
+      "refund#1"
+    ],
+    "answer": "退款超过五万元须由财务负责人复核，复核时限为三个工作日 [refund#0]。",
+    "err": null
+  },
+  {
+    "q": "发票内容可以开成咨询费吗？",
+    "expected": "invoice",
+    "model": "qwen4-max",
+    "ttft": 1.313,
+    "total": 1.467,
+    "in": 450,
+    "out": 24,
+    "rerun": false,
+    "cites": [
+      "invoice#0"
+    ],
+    "top3": [
+      "invoice#0",
+      "invoice#1",
+      "invoice#2"
+    ],
+    "answer": "不可以。发票内容只能开\"信息技术服务费\"，不得开\"咨询费\"。[invoice#0]",
+    "err": null
+  },
+  {
+    "q": "发票内容可以开成咨询费吗？",
+    "expected": "invoice",
+    "model": "qwen-plus",
+    "ttft": 0.344,
+    "total": 0.861,
+    "in": 484,
+    "out": 23,
+    "rerun": false,
+    "cites": [
+      "invoice#0"
+    ],
+    "top3": [
+      "invoice#0",
+      "invoice#1",
+      "invoice#2"
+    ],
+    "answer": "不可以。发票内容只能开“信息技术服务费”，不得开“咨询费”[invoice#0]。",
+    "err": null
+  },
+  {
+    "q": "发票开错后多久内可以红冲？",
+    "expected": "invoice",
+    "model": "qwen4-max",
+    "ttft": 3.233,
+    "total": 3.49,
+    "in": 451,
+    "out": 45,
+    "rerun": false,
+    "cites": [
+      "invoice#0"
+    ],
+    "top3": [
+      "invoice#2",
+      "invoice#0",
+      "invoice#1"
+    ],
+    "answer": "发票开具后**三十日内**，且客户**未认证**的，可申请红冲；超过三十日或已认证的，须走销售折让流程，不得直接红冲。[invoice#0]",
+    "err": null
+  },
+  {
+    "q": "发票开错后多久内可以红冲？",
+    "expected": "invoice",
+    "model": "qwen-plus",
+    "ttft": 0.37,
+    "total": 1.564,
+    "in": 485,
+    "out": 55,
+    "rerun": false,
+    "cites": [
+      "invoice#0",
+      "invoice#2"
+    ],
+    "top3": [
+      "invoice#2",
+      "invoice#0",
+      "invoice#1"
+    ],
+    "answer": "发票开错后，**在开具后三十日内且客户未认证的情况下**可以申请红冲 [invoice#0]。  \n若超过三十日，或客户已认证，则不得直接红冲，须走销售折让流程 [invoice#2]。",
+    "err": null
+  },
+  {
+    "q": "客户账号开通前必须完成哪两件事？",
+    "expected": "account-open",
+    "model": "qwen4-max",
+    "ttft": 1.302,
+    "total": 1.575,
+    "in": 423,
+    "out": 41,
+    "rerun": false,
+    "cites": [
+      "account-open#0"
+    ],
+    "top3": [
+      "account-open#0",
+      "account-open#1",
+      "account-open#2"
+    ],
+    "answer": "客户账号开通前必须完成以下两件事：\n\n1. **合同签署**\n2. **首款到账核验**\n\n未到账不得开通任何登录权限。[account-open#0]",
+    "err": null
+  },
+  {
+    "q": "客户账号开通前必须完成哪两件事？",
+    "expected": "account-open",
+    "model": "qwen-plus",
+    "ttft": 0.459,
+    "total": 1.395,
+    "in": 434,
+    "out": 41,
+    "rerun": false,
+    "cites": [
+      "account-open#0",
+      "account-open#1"
+    ],
+    "top3": [
+      "account-open#0",
+      "account-open#1",
+      "account-open#2"
+    ],
+    "answer": "客户账号开通前必须完成以下两件事：  \n1. 合同签署  \n2. 首款到账核验  \n\n[account-open#0]  \n[account-open#1]",
+    "err": null
+  },
+  {
+    "q": "客户账号减少后要在几个工作日内回收？",
+    "expected": "account-open",
+    "model": "qwen4-max",
+    "ttft": 0.851,
+    "total": 1.159,
+    "in": 370,
+    "out": 33,
+    "rerun": false,
+    "cites": [
+      "account-open#1",
+      "account-open#2"
+    ],
+    "top3": [
+      "account-open#2",
+      "account-open#1",
+      "offboard#1"
+    ],
+    "answer": "客户账号减少后，须在**五个工作日内**完成回收，且回收记录需进入审计台账。[account-open#1][account-open#2]",
+    "err": null
+  },
+  {
+    "q": "客户账号减少后要在几个工作日内回收？",
+    "expected": "account-open",
+    "model": "qwen-plus",
+    "ttft": 0.406,
+    "total": 0.827,
+    "in": 380,
+    "out": 20,
+    "rerun": false,
+    "cites": [
+      "account-open#2"
+    ],
+    "top3": [
+      "account-open#2",
+      "account-open#1",
+      "offboard#1"
+    ],
+    "answer": "客户账号减少后须在**五个工作日内**完成回收 [account-open#2]。",
+    "err": null
+  },
+  {
+    "q": "权限由哪三个维度共同决定？",
+    "expected": "permission",
+    "model": "qwen4-max",
+    "ttft": 1.275,
+    "total": 1.547,
+    "in": 496,
+    "out": 37,
+    "rerun": false,
+    "cites": [
+      "permission#0",
+      "permission#1"
+    ],
+    "top3": [
+      "permission#1",
+      "permission#0",
+      "onboard#1"
+    ],
+    "answer": "权限由**人 + 角色/分组 + 内容分级**三个维度共同决定，不按单份资料逐条授权。[permission#0][permission#1]",
+    "err": null
+  },
+  {
+    "q": "权限由哪三个维度共同决定？",
+    "expected": "permission",
+    "model": "qwen-plus",
+    "ttft": 0.42,
+    "total": 2.862,
+    "in": 528,
+    "out": 110,
+    "rerun": false,
+    "cites": [
+      "permission#1",
+      "permission#0",
+      "permission#1",
+      "permission#0"
+    ],
+    "top3": [
+      "permission#1",
+      "permission#0",
+      "onboard#1"
+    ],
+    "answer": "权限由以下三个维度共同决定：  \n- **人**（即具体人员）  \n- **角色/分组**（即所属角色或分组）  \n- **内容分级**（即内容的级别：内部、可对外）  \n\n依据来源：[permission#1] 和 [permission#0] 均明确指出：“权限由‘人 + 角色/分组 + 内容分级’共同决定，不按单份资料逐条授权。” [permission#1][permission#0]",
+    "err": null
+  },
+  {
+    "q": "离职当天要回收什么？",
+    "expected": "offboard",
+    "model": "qwen4-max",
+    "ttft": 1.278,
+    "total": 3.007,
+    "in": 481,
+    "out": 155,
+    "rerun": false,
+    "cites": [
+      "offboard#0",
+      "offboard#0",
+      "permission#0",
+      "offboard#0",
+      "permission#0",
+      "offboard#0"
+    ],
+    "top3": [
+      "offboard#1",
+      "offboard#0",
+      "permission#0"
+    ],
+    "answer": "根据资料，离职当天需要回收以下内容：\n\n1. **全部账号**：离职当日停用全部账号。[offboard#0]\n2. **设备与门禁**：离职当日回收设备与门禁。[offboard#0]\n3. **全部权限**：转岗或离职当日回收全部权限。[permission#0]\n\n此外，还需注意以下关联事项（虽非\"回收\"动作，但属于当日必须完成的交接要求）：\n\n- **已上传资料的归属转移**：在职期间上传的资料归属转交直属负责人，不得删除；个人文件夹内容按项目归档。[offboard#0][permission#0]\n- **未完成交接不得办理离职手续**。[offboard#0]",
+    "err": null
+  },
+  {
+    "q": "离职当天要回收什么？",
+    "expected": "offboard",
+    "model": "qwen-plus",
+    "ttft": 0.348,
+    "total": 4.718,
+    "in": 520,
+    "out": 198,
+    "rerun": false,
+    "cites": [
+      "offboard#1",
+      "offboard#0",
+      "offboard#1",
+      "offboard#0",
+      "permission#0",
+      "offboard#1",
+      "offboard#0",
+      "permission#0",
+      "offboard#1",
+      "offboard#0"
+    ],
+    "top3": [
+      "offboard#1",
+      "offboard#0",
+      "permission#0"
+    ],
+    "answer": "离职当天要回收以下内容：\n\n1. **全部账号权限**：包括系统账号、应用账号等所有访问权限，须在离职当日停用 [offboard#1][offboard#0]；  \n2. **全部设备与门禁**：如笔记本电脑、手机、工牌、门禁卡等实体资产须当日回收 [offboard#1][offboard#0]；  \n3. **内部权限**：根据权限管理规范，转岗或离职当日须回收全部权限 [permission#0]；  \n4. **已上传资料的归属权**：在职期间上传的资料归属须转交直属负责人，不得删除；个人文件夹内容须按项目归档，该归属转移须体现在离职交接清单中 [offboard#1][offboard#0][permission#0]。\n\n注：未完成上述交接，不得办理离职手续 [offboard#1][offboard#0]。",
+    "err": null
+  },
+  {
+    "q": "谁能导出受限资料？",
+    "expected": "export",
+    "model": "qwen4-max",
+    "ttft": 4.024,
+    "total": 5.167,
+    "in": 415,
+    "out": 96,
+    "rerun": false,
+    "cites": [
+      "export#0",
+      "export#0",
+      "export#1"
+    ],
+    "top3": [
+      "export#1",
+      "export#0",
+      "permission#2"
+    ],
+    "answer": "根据资料，受限资料的导出规则如下：\n\n1. **默认禁止导出**：标记为受限的资料默认不允许任何人导出。[export#0]\n\n2. **确需导出时，须双签批准**：必须同时获得**内容负责人**与**安全责任人**双方签字同意，方可导出。[export#0][export#1]\n\n也就是说，没有任何角色可以单方面决定导出受限资料，必须经过上述两位责任人共同审批。",
+    "err": null
+  },
+  {
+    "q": "谁能导出受限资料？",
+    "expected": "export",
+    "model": "qwen-plus",
+    "ttft": 0.372,
+    "total": 3.042,
+    "in": 446,
+    "out": 120,
+    "rerun": false,
+    "cites": [
+      "export#1",
+      "export#0"
+    ],
+    "top3": [
+      "export#1",
+      "export#0",
+      "permission#2"
+    ],
+    "answer": "只有在获得**内容负责人与安全责任人双签批准**的前提下，相关人员才能导出受限资料 [export#1]。  \n该规定适用于所有内部成员，但默认情况下受限资料**禁止导出**，双签是唯一例外路径 [export#0]。  \n\n注意：资料未说明具体哪些角色（如岗位、职级）有资格发起或执行该导出操作，仅明确审批要求为“双签”，因此实际操作人需另行具备相应权限（如导出功能权限），但该权限细节在所提供资料中未体现。",
+    "err": null
+  },
+  {
+    "q": "数据库备份保留多久？",
+    "expected": "backup",
+    "model": "qwen4-max",
+    "ttft": 0.888,
+    "total": 1.339,
+    "in": 454,
+    "out": 42,
+    "rerun": false,
+    "cites": [
+      "backup#0",
+      "backup#0"
+    ],
+    "top3": [
+      "backup#1",
+      "backup#0",
+      "log#1"
+    ],
+    "answer": "根据备份与恢复策略：\n\n- **每日全量备份**：保留 **七天**。[backup#0]\n- **每周日月归档**：保留 **三个月**。[backup#0]",
+    "err": null
+  },
+  {
+    "q": "数据库备份保留多久？",
+    "expected": "backup",
+    "model": "qwen-plus",
+    "ttft": 0.815,
+    "total": 1.348,
+    "in": 490,
+    "out": 23,
+    "rerun": false,
+    "cites": [
+      "backup#1"
+    ],
+    "top3": [
+      "backup#1",
+      "backup#0",
+      "log#1"
+    ],
+    "answer": "数据库备份保留七天；此外，每周日做的月归档备份保留三个月 [backup#1]。",
+    "err": null
+  },
+  {
+    "q": "对外内容浏览的可用率承诺是多少？",
+    "expected": "sla",
+    "model": "qwen4-max",
+    "ttft": 1.454,
+    "total": 1.783,
+    "in": 525,
+    "out": 39,
+    "rerun": false,
+    "cites": [
+      "sla#0"
+    ],
+    "top3": [
+      "sla#1",
+      "sla#0",
+      "cs#0"
+    ],
+    "answer": "对外内容浏览的可用率承诺为：**全天可用率不低于百分之九十九点九（99.9%）**，且问答不可用时仍可浏览。[sla#0]",
+    "err": null
+  },
+  {
+    "q": "对外内容浏览的可用率承诺是多少？",
+    "expected": "sla",
+    "model": "qwen-plus",
+    "ttft": 0.635,
+    "total": 1.127,
+    "in": 559,
+    "out": 23,
+    "rerun": false,
+    "cites": [
+      "sla#0"
+    ],
+    "top3": [
+      "sla#1",
+      "sla#0",
+      "cs#0"
+    ],
+    "answer": "对外内容浏览的可用率承诺是**全天不低于百分之九十九点九** [sla#0]。",
+    "err": null
+  },
+  {
+    "q": "安全事件多久内要止血？",
+    "expected": "security",
+    "model": "qwen4-max",
+    "ttft": 1.132,
+    "total": 4.27,
+    "in": 521,
+    "out": 298,
+    "rerun": false,
+    "cites": [
+      "sla#0",
+      "security#0",
+      "sla#0",
+      "security#0"
+    ],
+    "top3": [
+      "sla#1",
+      "security#0",
+      "sla#0"
+    ],
+    "answer": "根据资料，安全事件的止血时限存在**两个不同的要求**：\n\n1. **SLA 文档要求：十五分钟内止血。**\n   > \"对外暴露类安全事件三十分钟内确认、**十五分钟内止血**，走升级通道，不并入常规值班。\" [sla#0]\n\n2. **安全事件响应文档要求：五分钟内止血。**\n   > \"有发布权限的管理员可在手机端**五分钟内**下线单篇内容或关闭对外访问，不需审批，但须留痕并通知名单内所有人。\" [security#0]\n\n---\n\n### ⚠️ 两份文档存在冲突\n\n| 来源 | 止血时限 |\n|------|---------|\n| SLA-2026 v1.2 [sla#0] | **15 分钟** |\n| SECURITY-2026 v1.2 [security#0] | **5 分钟** |\n\n两份文档版本相同（均为 v1.2），归属同一负责人（内容负责人），但对止血时限的描述不一致。现有资料不足以判断哪个为准——可能的解释包括：\n\n- **5 分钟**是操作层面的执行目标（管理员实际动手的窗口），**15 分钟**是 SLA 对外承诺的上限；\n- 也可能是文档更新不同步导致的矛盾。\n\n**建议向内容负责人确认以哪份为准，并统一两份文档的表述。**",
+    "err": null
+  },
+  {
+    "q": "安全事件多久内要止血？",
+    "expected": "security",
+    "model": "qwen-plus",
+    "ttft": 0.334,
+    "total": 2.746,
+    "in": 563,
+    "out": 106,
+    "rerun": false,
+    "cites": [
+      "sla#0",
+      "sla#0",
+      "security#0"
+    ],
+    "top3": [
+      "sla#1",
+      "security#0",
+      "sla#0"
+    ],
+    "answer": "安全事件需在十五分钟内止血 [sla#0]。  \n该要求明确适用于“对外暴露类安全事件”[sla#0]，且与[security#0]中“五分钟内下线单篇内容或关闭对外访问”的操作权限（由有发布权限的管理员执行）不冲突——前者是整体响应时限目标（15分钟止血），后者是具体可执行动作之一（5分钟内可完成下线等操作），属于支撑该时限的手段。",
+    "err": null
+  },
+  {
+    "q": "一百个账号以上打几折？",
+    "expected": "quote",
+    "model": "qwen4-max",
+    "ttft": 1.074,
+    "total": 2.192,
+    "in": 495,
+    "out": 96,
+    "rerun": false,
+    "cites": [
+      "quote#0",
+      "quote#0",
+      "quote#0"
+    ],
+    "top3": [
+      "quote#0",
+      "quote#1",
+      "faq#1"
+    ],
+    "answer": "根据资料，**一百个账号以上打八五折**。[quote#0]\n\n具体阶梯折扣规则如下：\n- **50个账号以上**：九折\n- **100个账号以上**：八五折\n\n基准价为每客户账号每年 **1,200元**。[quote#0]\n\n另外需注意，八五折的折扣需经**区域负责人批准**方可生效。[quote#0]",
+    "err": null
+  },
+  {
+    "q": "一百个账号以上打几折？",
+    "expected": "quote",
+    "model": "qwen-plus",
+    "ttft": 0.6,
+    "total": 0.891,
+    "in": 507,
+    "out": 14,
+    "rerun": false,
+    "cites": [
+      "doc#0"
+    ],
+    "top3": [
+      "quote#0",
+      "quote#1",
+      "faq#1"
+    ],
+    "answer": "一百个账号以上打八五折 [doc#0]。",
+    "err": null
+  },
+  {
+    "q": "低于八折需要谁签批？",
+    "expected": "quote",
+    "model": "qwen4-max",
+    "ttft": 1.253,
+    "total": 1.434,
+    "in": 495,
+    "out": 21,
+    "rerun": false,
+    "cites": [
+      "quote#0"
+    ],
+    "top3": [
+      "quote#0",
+      "quote#1",
+      "faq#1"
+    ],
+    "answer": "低于八折须**总经理签批**，且不得低于成本线。[quote#0]",
+    "err": null
+  },
+  {
+    "q": "低于八折需要谁签批？",
+    "expected": "quote",
+    "model": "qwen-plus",
+    "ttft": 0.352,
+    "total": 0.62,
+    "in": 507,
+    "out": 13,
+    "rerun": false,
+    "cites": [
+      "doc#0"
+    ],
+    "top3": [
+      "quote#0",
+      "quote#1",
+      "faq#1"
+    ],
+    "answer": "低于八折须总经理签批 [doc#0]。",
+    "err": null
+  },
+  {
+    "q": "发布后多久内观察指标、异常如何处理？",
+    "expected": "deploy",
+    "model": "qwen4-max",
+    "ttft": 2.58,
+    "total": 3.327,
+    "in": 498,
+    "out": 79,
+    "rerun": false,
+    "cites": [
+      "deploy#0",
+      "deploy#0",
+      "deploy#1"
+    ],
+    "top3": [
+      "deploy#0",
+      "deploy#1",
+      "manual#1"
+    ],
+    "answer": "根据资料：\n\n- **观察时间**：发布后**十分钟内**观察错误率与首字延迟。[deploy#0]\n- **异常处理**：发现异常即**回滚**。回滚以版本包为单位，回滚时间目标为**十五分钟内**；数据库变更须可逆或提前备份。[deploy#0][deploy#1]",
+    "err": null
+  },
+  {
+    "q": "发布后多久内观察指标、异常如何处理？",
+    "expected": "deploy",
+    "model": "qwen-plus",
+    "ttft": 0.36,
+    "total": 0.921,
+    "in": 524,
+    "out": 25,
+    "rerun": false,
+    "cites": [
+      "deploy#0"
+    ],
+    "top3": [
+      "deploy#0",
+      "deploy#1",
+      "manual#1"
+    ],
+    "answer": "发布后十分钟内观察错误率与首字延迟；若发现异常，立即回滚 [deploy#0]。",
+    "err": null
+  },
+  {
+    "q": "一级故障多久内响应？",
+    "expected": "incident",
+    "model": "qwen4-max",
+    "ttft": 2.5,
+    "total": 2.502,
+    "in": 512,
+    "out": 19,
+    "rerun": false,
+    "cites": [
+      "incident#0",
+      "incident#1"
+    ],
+    "top3": [
+      "incident#1",
+      "incident#0",
+      "sla#0"
+    ],
+    "answer": "一级故障需在**十五分钟内**响应。[incident#0][incident#1]",
+    "err": null
+  },
+  {
+    "q": "一级故障多久内响应？",
+    "expected": "incident",
+    "model": "qwen-plus",
+    "ttft": 0.366,
+    "total": 0.683,
+    "in": 537,
+    "out": 14,
+    "rerun": false,
+    "cites": [
+      "incident#0"
+    ],
+    "top3": [
+      "incident#1",
+      "incident#0",
+      "sla#0"
+    ],
+    "answer": "一级故障需在十五分钟内响应 [incident#0]。",
+    "err": null
+  },
+  {
+    "q": "一线城市住宿标准是多少？",
+    "expected": "expense",
+    "model": "qwen4-max",
+    "ttft": 1.352,
+    "total": 1.631,
+    "in": 487,
+    "out": 23,
+    "rerun": false,
+    "cites": [
+      "expense#0"
+    ],
+    "top3": [
+      "expense#0",
+      "expense#1",
+      "residency#0"
+    ],
+    "answer": "一线城市住宿标准为每晚不超过六百元，超标部分自理，特殊情况需事前审批。[expense#0]",
+    "err": null
+  },
+  {
+    "q": "一线城市住宿标准是多少？",
+    "expected": "expense",
+    "model": "qwen-plus",
+    "ttft": 0.321,
+    "total": 0.651,
+    "in": 528,
+    "out": 16,
+    "rerun": false,
+    "cites": [
+      "expense#0"
+    ],
+    "top3": [
+      "expense#0",
+      "expense#1",
+      "residency#0"
+    ],
+    "answer": "一线城市住宿标准是每晚不超过六百元 [expense#0]。",
+    "err": null
+  },
+  {
+    "q": "单笔二十万以上的采购要几家比价？",
+    "expected": "purchase",
+    "model": "qwen4-max",
+    "ttft": 0.964,
+    "total": 1.199,
+    "in": 507,
+    "out": 23,
+    "rerun": false,
+    "cites": [
+      "purchase#0"
+    ],
+    "top3": [
+      "purchase#0",
+      "purchase#1",
+      "faq#0"
+    ],
+    "answer": "单笔二十万以上的采购需要**三家比价**，并且须走招标流程。[purchase#0]",
+    "err": null
+  },
+  {
+    "q": "单笔二十万以上的采购要几家比价？",
+    "expected": "purchase",
+    "model": "qwen-plus",
+    "ttft": 0.553,
+    "total": 1.002,
+    "in": 542,
+    "out": 20,
+    "rerun": false,
+    "cites": [
+      "purchase#0"
+    ],
+    "top3": [
+      "purchase#0",
+      "purchase#1",
+      "faq#0"
+    ],
+    "answer": "单笔二十万元以上的采购需要三家比价，并走招标流程 [purchase#0]。",
+    "err": null
+  },
+  {
+    "q": "合同用印前必须会签哪三方？",
+    "expected": "contract",
+    "model": "qwen4-max",
+    "ttft": 1.094,
+    "total": 1.396,
+    "in": 459,
+    "out": 34,
+    "rerun": false,
+    "cites": [
+      "contract#0"
+    ],
+    "top3": [
+      "contract#0",
+      "contract#1",
+      "vendor#1"
+    ],
+    "answer": "合同用印前必须经**法务、财务、安全**三方会签；任一环节否决须退回修改，不得跳签。[contract#0]",
+    "err": null
+  },
+  {
+    "q": "合同用印前必须会签哪三方？",
+    "expected": "contract",
+    "model": "qwen-plus",
+    "ttft": 0.323,
+    "total": 0.745,
+    "in": 487,
+    "out": 20,
+    "rerun": false,
+    "cites": [
+      "contract#0"
+    ],
+    "top3": [
+      "contract#0",
+      "contract#1",
+      "vendor#1"
+    ],
+    "answer": "合同用印前必须会签法务、财务、安全三方 [contract#0]。",
+    "err": null
+  },
+  {
+    "q": "对外问答在非工作时间如何处理？",
+    "expected": "sla",
+    "model": "qwen4-max",
+    "ttft": 1.511,
+    "total": 3.014,
+    "in": 488,
+    "out": 152,
+    "rerun": false,
+    "cites": [
+      "sla#0",
+      "sla#0",
+      "sla#0",
+      "sla#0",
+      "incident#1"
+    ],
+    "top3": [
+      "sla#1",
+      "sla#0",
+      "incident#1"
+    ],
+    "answer": "根据资料，对外问答在非工作时间的处理方式如下：\n\n1. **不承诺可用率**：非工作时间不承诺服务可用性。[sla#0]\n2. **界面需明确提示**：需要在界面上向用户明确告知当前为非工作时间、不提供服务保障。[sla#0]\n3. **内容浏览不受影响**：即使问答不可用，对外已发布内容仍须保持全天可浏览（可用率不低于99.9%）。[sla#0]\n4. **安全事件例外**：若涉及对外暴露类安全事件，则按安全事件升级通道处理，不受工作时间限制（30分钟内确认、15分钟内止血）。[sla#0][incident#1]",
+    "err": null
+  },
+  {
+    "q": "对外问答在非工作时间如何处理？",
+    "expected": "sla",
+    "model": "qwen-plus",
+    "ttft": 0.451,
+    "total": 2.452,
+    "in": 520,
+    "out": 89,
+    "rerun": false,
+    "cites": [
+      "sla#1",
+      "sla#0"
+    ],
+    "top3": [
+      "sla#1",
+      "sla#0",
+      "incident#1"
+    ],
+    "answer": "对外问答在非工作时间不承诺可用性，且界面需明确提示[sla#1][sla#0]。  \n资料中未说明非工作时间发生故障时的具体响应流程或时限，仅强调“不承诺”，因此对于非工作时间的故障处理方式（如是否响应、响应时限、升级机制等），当前资料未提供相关信息[doc#sla#0, doc#sla#1]。",
+    "err": null
+  }
+]

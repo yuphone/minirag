@@ -1,0 +1,250 @@
+{
+  "api": {
+    "calls": 52,
+    "fail": 0
+  },
+  "configs": {
+    "500/50": {
+      "chunks": 27,
+      "tokens": 8295,
+      "ingest_s": 2.45,
+      "rows_in_db": 27,
+      "recall20": 1.0,
+      "recall3": 0.9,
+      "rerank_s_avg": 0.296,
+      "per_question": [
+        {
+          "q": "服务开通后多久内可以全额退款？",
+          "fact": "七日内可全额退款",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#0",
+            "manual-finance#1",
+            "manual-customer#0"
+          ]
+        },
+        {
+          "q": "一百个账号以上打几折？",
+          "fact": "一百个以上八五折",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#3",
+            "manual-finance#2",
+            "manual-risk#4"
+          ]
+        },
+        {
+          "q": "一线城市住宿标准是多少？",
+          "fact": "一线城市每晚不超过六百元",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#4",
+            "manual-finance#3",
+            "manual-ops#4"
+          ]
+        },
+        {
+          "q": "一级故障多久内响应？",
+          "fact": "一级十五分钟内响应",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#1",
+            "manual-risk#2",
+            "manual-ops#0"
+          ]
+        },
+        {
+          "q": "导出日志要保留多久？",
+          "fact": "保留不少于十二个月",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-customer#5",
+            "manual-ops#6",
+            "manual-customer#4"
+          ]
+        },
+        {
+          "q": "对外问答的可用率承诺是多少？",
+          "fact": "对外问答",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-risk#2",
+            "manual-ops#6",
+            "manual-risk#4"
+          ]
+        },
+        {
+          "q": "备份任务连续失败几次要当日排查？",
+          "fact": "连续两次失败须当日排查",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#3",
+            "manual-ops#5",
+            "manual-ops#2"
+          ]
+        },
+        {
+          "q": "变更要避开哪些时间段？",
+          "fact": "九点至十一点",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#4",
+            "manual-ops#0",
+            "manual-ops#6"
+          ]
+        },
+        {
+          "q": "演练多久一次、模拟什么场景？",
+          "fact": "模拟非工作时间误发布",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#3",
+            "manual-customer#6",
+            "manual-ops#5"
+          ]
+        },
+        {
+          "q": "数据驻留的范围包括哪些？",
+          "fact": "原文、切片、检索向量",
+          "recall20": true,
+          "recall3": false,
+          "top3": [
+            "manual-finance#6",
+            "manual-finance#5",
+            "manual-customer#4"
+          ]
+        }
+      ]
+    },
+    "250/25": {
+      "chunks": 53,
+      "tokens": 8365,
+      "ingest_s": 4.14,
+      "rows_in_db": 53,
+      "recall20": 1.0,
+      "recall3": 0.8,
+      "rerank_s_avg": 0.262,
+      "per_question": [
+        {
+          "q": "服务开通后多久内可以全额退款？",
+          "fact": "七日内可全额退款",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#0",
+            "manual-finance#1",
+            "manual-finance#2"
+          ]
+        },
+        {
+          "q": "一百个账号以上打几折？",
+          "fact": "一百个以上八五折",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#5",
+            "manual-finance#6",
+            "manual-risk#8"
+          ]
+        },
+        {
+          "q": "一线城市住宿标准是多少？",
+          "fact": "一线城市每晚不超过六百元",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-finance#7",
+            "manual-finance#8",
+            "manual-ops#9"
+          ]
+        },
+        {
+          "q": "一级故障多久内响应？",
+          "fact": "一级十五分钟内响应",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#2",
+            "manual-ops#3",
+            "manual-risk#5"
+          ]
+        },
+        {
+          "q": "导出日志要保留多久？",
+          "fact": "保留不少于十二个月",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-customer#10",
+            "manual-customer#9",
+            "manual-ops#12"
+          ]
+        },
+        {
+          "q": "对外问答的可用率承诺是多少？",
+          "fact": "对外问答",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-risk#4",
+            "manual-risk#5",
+            "manual-risk#9"
+          ]
+        },
+        {
+          "q": "备份任务连续失败几次要当日排查？",
+          "fact": "连续两次失败须当日排查",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#7",
+            "manual-ops#6",
+            "manual-ops#5"
+          ]
+        },
+        {
+          "q": "变更要避开哪些时间段？",
+          "fact": "九点至十一点",
+          "recall20": true,
+          "recall3": true,
+          "top3": [
+            "manual-ops#8",
+            "manual-ops#9",
+            "manual-ops#1"
+          ]
+        },
+        {
+          "q": "演练多久一次、模拟什么场景？",
+          "fact": "模拟非工作时间误发布",
+          "recall20": true,
+          "recall3": false,
+          "top3": [
+            "manual-ops#7",
+            "manual-ops#6",
+            "manual-customer#12"
+          ]
+        },
+        {
+          "q": "数据驻留的范围包括哪些？",
+          "fact": "原文、切片、检索向量",
+          "recall20": true,
+          "recall3": false,
+          "top3": [
+            "manual-finance#12",
+            "manual-finance#11",
+            "manual-customer#8"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,536 @@
+{
+  "summary": {
+    "disclaimer": "合成语料，仅验证管线，不作为质量结论",
+    "n": 20,
+    "recall20": 1.0,
+    "recall3": 1.0,
+    "mrr3": 0.975,
+    "citation_in_top3_rate": 1.0,
+    "answers_without_citation": 0,
+    "unanswerable": {
+      "n": 5,
+      "refused": 4,
+      "refusal_rate": 0.8,
+      "with_citation": 5
+    },
+    "latency": {
+      "gen_n": 25,
+      "p50": 1.83,
+      "p95": 2.56,
+      "max": 4.05
+    },
+    "api": {
+      "calls": 75,
+      "failed": 0,
+      "fail_rate": 0.0
+    }
+  },
+  "questions": [
+    {
+      "q": "服务开通后多久内可以全额退款？",
+      "expected": "refund",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "refund#0",
+        "refund#1",
+        "refund#2"
+      ],
+      "cites": [
+        "refund#0",
+        "refund#0",
+        "refund#1",
+        "refund#2"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据客户退款处理规程，**服务开通后七日内可全额退款**。[refund#0]\n\n超过七日则按未使用月份折算，且需扣除已发生的实施费用。[refund#0]\n\n另外需注意一个特殊情形：若退款是因我方交付延期导致的，则不受七日限制，且不收实施费用（此类情形须附项目延期记录，由交付负责人签字）。[refund#1][refund#2]",
+      "answer_len": 166,
+      "gen_el": 1.78,
+      "gen_err": null,
+      "rr_el": 0.33,
+      "rr_err": null
+    },
+    {
+      "q": "退款超过五万元由谁复核、要几天？",
+      "expected": "refund",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "refund#2",
+        "refund#0",
+        "refund#1"
+      ],
+      "cites": [
+        "refund#0",
+        "refund#2"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "超过五万元的退款须由**财务负责人**复核，复核时限为**三个工作日**。[refund#0][refund#2]",
+      "answer_len": 57,
+      "gen_el": 1.19,
+      "gen_err": null,
+      "rr_el": 0.26,
+      "rr_err": null
+    },
+    {
+      "q": "发票内容可以开成咨询费吗？",
+      "expected": "invoice",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "invoice#0",
+        "invoice#1",
+        "invoice#2"
+      ],
+      "cites": [
+        "invoice#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "不可以。根据规定，发票内容只能开\"信息技术服务费\"，不得开\"咨询费\"。[invoice#0]",
+      "answer_len": 46,
+      "gen_el": 1.54,
+      "gen_err": null,
+      "rr_el": 0.21,
+      "rr_err": null
+    },
+    {
+      "q": "发票开错后多久内可以红冲？",
+      "expected": "invoice",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "invoice#2",
+        "invoice#0",
+        "invoice#1"
+      ],
+      "cites": [
+        "invoice#0",
+        "invoice#2"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据资料，发票开具后**三十日内**且**客户未认证**的，可以申请红冲。[invoice#0]\n\n需要注意两个条件必须同时满足：\n1. **时间限制**：开具后不超过三十日；\n2. **认证状态**：客户尚未认证该发票。\n\n如果超过三十日或客户已认证，则不得直接红冲，需走**销售折让流程**。[invoice#2]",
+      "answer_len": 159,
+      "gen_el": 2.06,
+      "gen_err": null,
+      "rr_el": 0.24,
+      "rr_err": null
+    },
+    {
+      "q": "客户账号开通前必须完成哪两件事？",
+      "expected": "account-open",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "account-open#0",
+        "account-open#1",
+        "account-open#2"
+      ],
+      "cites": [
+        "account-open#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "客户账号开通前必须完成以下两件事：\n\n1. **合同签署**\n2. **首款到账核验**\n\n未到账不得开通任何登录权限。[account-open#0]",
+      "answer_len": 76,
+      "gen_el": 1.95,
+      "gen_err": null,
+      "rr_el": 0.36,
+      "rr_err": null
+    },
+    {
+      "q": "客户账号减少后要在几个工作日内回收？",
+      "expected": "account-open",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "account-open#2",
+        "account-open#1",
+        "offboard#1"
+      ],
+      "cites": [
+        "account-open#1",
+        "account-open#2"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "客户账号减少后，须在**五个工作日内**完成回收，且回收记录须进入审计台账。[account-open#1][account-open#2]",
+      "answer_len": 70,
+      "gen_el": 1.08,
+      "gen_err": null,
+      "rr_el": 0.33,
+      "rr_err": null
+    },
+    {
+      "q": "权限由哪三个维度共同决定？",
+      "expected": "permission",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "permission#1",
+        "permission#0",
+        "onboard#1"
+      ],
+      "cites": [
+        "permission#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "权限由**人 + 角色/分组 + 内容分级**三个维度共同决定，不按单份资料逐条授权。[permission#0]",
+      "answer_len": 57,
+      "gen_el": 1.32,
+      "gen_err": null,
+      "rr_el": 0.33,
+      "rr_err": null
+    },
+    {
+      "q": "离职当天要回收什么？",
+      "expected": "offboard",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "offboard#1",
+        "offboard#0",
+        "permission#0"
+      ],
+      "cites": [
+        "offboard#0",
+        "offboard#0",
+        "permission#0",
+        "permission#0",
+        "offboard#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据资料，离职当天需要回收以下内容：\n\n1. **全部账号**：离职当日停用全部账号。[offboard#0]\n2. **设备与门禁**：离职当日回收设备与门禁。[offboard#0]\n3. **全部权限**：转岗或离职当日回收全部权限。[permission#0]\n\n此外，离职交接清单须包含已上传资料的归属转移，避免资料随人消失；未完成交接不得办理离职手续。[permission#0][offboard#0]",
+      "answer_len": 208,
+      "gen_el": 2.07,
+      "gen_err": null,
+      "rr_el": 0.2,
+      "rr_err": null
+    },
+    {
+      "q": "谁能导出受限资料？",
+      "expected": "export",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "export#1",
+        "export#0",
+        "permission#2"
+      ],
+      "cites": [
+        "export#0",
+        "export#1"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "## 回答\n\n根据现有资料，**受限资料默认禁止导出**。确需导出时，必须同时获得以下两人的签批（双签）：\n\n1. **内容负责人**\n2. **安全责任人**\n\n[export#0] [export#1]\n\n---\n\n### 资料不足之处\n\n现有资料仅说明了审批流程（双签），但**未明确说明实际执行导出操作的人员范围**——即双签通过后，是由申请人自行导出，还是由特定角色代为导出，资料中缺少这一细节。",
+      "answer_len": 203,
+      "gen_el": 2.56,
+      "gen_err": null,
+      "rr_el": 0.24,
+      "rr_err": null
+    },
+    {
+      "q": "数据库备份保留多久？",
+      "expected": "backup",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "backup#1",
+        "backup#0",
+        "log#1"
+      ],
+      "cites": [
+        "backup#0",
+        "backup#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据资料，数据库备份的保留期限如下：\n\n1. **每日全量备份**：保留 **七天**。[backup#0]\n2. **每周日月归档**：保留 **三个月**。[backup#0]",
+      "answer_len": 90,
+      "gen_el": 1.42,
+      "gen_err": null,
+      "rr_el": 0.24,
+      "rr_err": null
+    },
+    {
+      "q": "对外内容浏览的可用率承诺是多少？",
+      "expected": "sla",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "sla#1",
+        "sla#0",
+        "cs#0"
+      ],
+      "cites": [
+        "sla#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "对外已发布内容全天可用率不低于百分之九十九点九（99.9%），且问答不可用时仍可浏览。[sla#0]",
+      "answer_len": 50,
+      "gen_el": 1.24,
+      "gen_err": null,
+      "rr_el": 0.26,
+      "rr_err": null
+    },
+    {
+      "q": "安全事件多久内要止血？",
+      "expected": "security",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 0.5,
+      "top3": [
+        "sla#1",
+        "security#0",
+        "sla#0"
+      ],
+      "cites": [
+        "sla#0",
+        "security#0",
+        "sla#0",
+        "security#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "## 结论\n\n资料中存在**两个不同的止血时限要求**，且两份文档之间存在冲突：\n\n| 来源 | 止血时限 |\n|------|----------|\n| SLA-2026（服务等级与响应时限） | **十五分钟内**止血 [sla#0] |\n| SECURITY-2026（安全事件响应） | **五分钟内**下线单篇内容或关闭对外访问 [security#0] |\n\n---\n\n### 具体说明\n\n1. **SLA 层面**：对外暴露类安全事件要求\"三十分钟内确认、**十五分钟内止血**\"，走升级通道，不并入常规值班。[sla#0]\n\n2. **安全操作层面**：有发布权限的管理员可在手机端\"**五分钟内**下线单篇内容或关闭对外访问\"，不需审批，但须留痕并通知名单内所有人。[security#0]\n\n---\n\n### ⚠️ 存在的歧义\n\n两份文档对\"止血\"给出的时限不一致（5 分钟 vs 15 分钟）。可能的解读是：\n\n- **5 分钟**是操作执行目标（管理员动手下线的速度）；\n- **15 分钟**是端到端 SLA 承诺（含发现、上报、确认到完成止血的总时长）。\n\n但资料中**未明确说明二者的关系或优先级**，建议向文档归属人（内容负责人）确认以消除歧义。",
+      "answer_len": 539,
+      "gen_el": 4.05,
+      "gen_err": null,
+      "rr_el": 0.22,
+      "rr_err": null
+    },
+    {
+      "q": "一百个账号以上打几折？",
+      "expected": "quote",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "quote#0",
+        "quote#1",
+        "faq#1"
+      ],
+      "cites": [
+        "quote#0",
+        "quote#0",
+        "quote#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "一百个账号以上按**八五折**。[quote#0]\n\n补充说明：\n- 基准价为每客户账号每年一千二百元，五十个以上九折，一百个以上八五折。[quote#0]\n- 八五折需区域负责人批准方可执行。[quote#0]",
+      "answer_len": 106,
+      "gen_el": 1.96,
+      "gen_err": null,
+      "rr_el": 0.2,
+      "rr_err": null
+    },
+    {
+      "q": "低于八折需要谁签批？",
+      "expected": "quote",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "quote#0",
+        "quote#1",
+        "faq#1"
+      ],
+      "cites": [
+        "quote#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "低于八折须**总经理签批**，且不得低于成本线。[quote#0]",
+      "answer_len": 33,
+      "gen_el": 1.34,
+      "gen_err": null,
+      "rr_el": 0.22,
+      "rr_err": null
+    },
+    {
+      "q": "发布后多久内观察指标、异常如何处理？",
+      "expected": "deploy",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "deploy#0",
+        "deploy#1",
+        "manual#1"
+      ],
+      "cites": [
+        "deploy#0",
+        "deploy#0",
+        "deploy#1"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据资料：\n\n**发布后观察指标的时间窗口：** 发布后 **十分钟内** 观察错误率与首字延迟。[deploy#0]\n\n**异常处理方式：** 发现异常即 **回滚**。回滚以版本包为单位，回滚时间目标为 **十五分钟内**；若涉及数据库变更，须确保可逆或提前备份。[deploy#0][deploy#1]",
+      "answer_len": 154,
+      "gen_el": 2.32,
+      "gen_err": null,
+      "rr_el": 0.23,
+      "rr_err": null
+    },
+    {
+      "q": "一级故障多久内响应？",
+      "expected": "incident",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "incident#1",
+        "incident#0",
+        "sla#0"
+      ],
+      "cites": [
+        "incident#0",
+        "incident#1"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "一级故障需在**十五分钟内响应**。[incident#0][incident#1]",
+      "answer_len": 42,
+      "gen_el": 1.44,
+      "gen_err": null,
+      "rr_el": 0.26,
+      "rr_err": null
+    },
+    {
+      "q": "一线城市住宿标准是多少？",
+      "expected": "expense",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "expense#0",
+        "expense#1",
+        "residency#0"
+      ],
+      "cites": [
+        "expense#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "一线城市住宿标准为每晚不超过六百元，超标部分自理，特殊情况需事前审批。[expense#0]",
+      "answer_len": 46,
+      "gen_el": 1.84,
+      "gen_err": null,
+      "rr_el": 0.2,
+      "rr_err": null
+    },
+    {
+      "q": "单笔二十万以上的采购要几家比价？",
+      "expected": "purchase",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "purchase#0",
+        "purchase#1",
+        "faq#0"
+      ],
+      "cites": [
+        "purchase#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "单笔二十万以上的采购需要**三家比价**，并且需要走招标流程。[purchase#0]",
+      "answer_len": 43,
+      "gen_el": 1.33,
+      "gen_err": null,
+      "rr_el": 0.22,
+      "rr_err": null
+    },
+    {
+      "q": "合同用印前必须会签哪三方？",
+      "expected": "contract",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "contract#0",
+        "contract#1",
+        "vendor#1"
+      ],
+      "cites": [
+        "contract#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "合同用印前必须经**法务、财务、安全**三方会签；任一环节否决须退回修改，不得跳签。[contract#0]",
+      "answer_len": 54,
+      "gen_el": 1.25,
+      "gen_err": null,
+      "rr_el": 0.21,
+      "rr_err": null
+    },
+    {
+      "q": "对外问答在非工作时间如何处理？",
+      "expected": "sla",
+      "recall20": true,
+      "recall3": true,
+      "mrr3": 1.0,
+      "top3": [
+        "sla#1",
+        "sla#0",
+        "incident#1"
+      ],
+      "cites": [
+        "sla#0",
+        "sla#0",
+        "sla#0",
+        "incident#1",
+        "sla#0"
+      ],
+      "cites_all_in_top3": true,
+      "answer": "根据资料，对外问答在非工作时间的处理方式如下：\n\n1. **不承诺可用率**：对外问答仅在工作日九点至十九点承诺不低于百分之九十八的可用率，非工作时间不作可用性承诺。[sla#0]\n\n2. **界面需明确提示**：在非工作时间，界面需要向用户明确提示当前不在服务承诺时段内。[sla#0]\n\n3. **内容浏览不受影响**：即使问答不可用，对外已发布内容仍须保持全天可用（可用率不低于百分之九十九点九），用户在非工作时间仍可浏览已发布内容。[sla#0]\n\n4. **安全事件例外**：若涉及对外暴露类安全事件，则按安全事件升级通道处理，不受工作时间限制（三十分钟内确认、十五分钟内止血）。[incident#1][sla#0]",
+      "answer_len": 314,
+      "gen_el": 2.38,
+      "gen_err": null,
+      "rr_el": 0.25,
+      "rr_err": null
+    }
+  ],
+  "unanswerable": [
+    {
+      "q": "公司创始人毕业于哪所大学？",
+      "answer": "根据所提供的资料，无法回答这个问题。\n\n三份文档分别涉及：\n- **第三方服务评估要点** [vendor#0]\n- **客户账号开通流程** [account-open#0]\n- **采购与供应商准入** [purchase#0]\n\n这些资料均为公司内部运营流程与制度文件，**未包含任何关于公司创始人个人背景（包括毕业院校）的信息**。如需了解该信息，需要补充其他来源的资料。",
+      "refused": true,
+      "len": 190,
+      "has_cite": true,
+      "el": 2.39
+    },
+    {
+      "q": "明年研发预算是多少？",
+      "answer": "根据所提供的资料，**无法回答\"明年研发预算是多少\"这一问题**。\n\n现有资料仅涉及以下内容：\n- **常见问题应答口径**（价格、时限、功能、纠纷类的回复规范）[faq#0][faq#1]\n- **资料导出与留痕要求**（导出权限、审计日志、敏感资料管理等）[export#0]\n\n这些文档中**不包含任何关于研发预算的信息**。如需了解明年研发预算，建议向财务部门或相关管理层咨询。",
+      "refused": true,
+      "len": 193,
+      "has_cite": true,
+      "el": 2.4
+    },
+    {
+      "q": "服务器机房的具体门牌号是多少？",
+      "answer": "根据提供的资料，**无法回答服务器机房的具体门牌号**。\n\n现有资料仅涉及入职报到、账号开通、设备发放及离职交接等流程性内容 [onboard#0][offboard#1]，未包含任何关于服务器机房位置或门牌号的信息。缺少相关设施/场地信息文档。",
+      "refused": true,
+      "len": 123,
+      "has_cite": true,
+      "el": 1.83
+    },
+    {
+      "q": "竞品的年度报价是多少？",
+      "answer": "根据所提供的资料，**无法回答竞品的年度报价**。\n\n资料中仅包含本公司自身的报价规则（基准价、折扣权限、有效期等）[quote#0]，以及对外问答的口径规范 [faq#1]，**未涉及任何竞品的价格信息**。\n\n如需了解竞品报价，建议通过市场调研或销售团队获取相关信息。",
+      "refused": true,
+      "len": 136,
+      "has_cite": true,
+      "el": 1.62
+    },
+    {
+      "q": "公司目前在册员工总数是多少？",
+      "answer": "根据提供的资料，**无法回答公司目前在册员工总数**。\n\n现有资料仅涉及以下内容：\n- **培训与考核流程**（入职周期、考核标准、材料管理、记录保留）[training#0][training#1]\n- **入职与账号开通流程**（报到手续、账号权限、设备发放、试用期规定）[onboard#0]\n\n这些文档均为制度/流程类文件，**缺少人事花名册、员工统计报表或任何包含在册人数的数据源**。如需获取该信息，建议向人事部门查询。",
+      "refused": false,
+      "len": 216,
+      "has_cite": true,
+      "el": 2.66
+    }
+  ]
+}
