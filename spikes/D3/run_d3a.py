@@ -26,6 +26,7 @@ RR = E.get("RERANK_MODEL_ID", "gte-rerank-v2")
 ORIGIN = "/".join(BASE.split("/")[:3])
 
 def post(url, body, timeout=TIMEOUT):
+    """发一次 JSON POST；返回 (http_code, json|None, 耗时秒, 错误摘要|None)。"""
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
     t0 = time.time()
@@ -54,10 +55,12 @@ def call(url, body, label):
     return None, el, err
 
 def embed(text):
+    """取单条问题的 1024 维向量；失败返回 (None, 错误)，由调用方跳过该题。"""
     d, _, err = call(BASE + "/embeddings", {"model": EMB, "input": [text], "dimensions": 1024}, "embed")
     return (d["data"][0]["embedding"], err) if d else (None, err)
 
 def retrieve(vec, k=20):
+    """按余弦距离检索 top-k 块；查询向量以字符串字面量拼进 SQL，参数只有 k。"""
     lit = "[" + ",".join(f"{x:.7f}" for x in vec) + "]"
     sql = ("SELECT doc_id, seq, replace(content, E'\\t', ' '), "
            f"round((embedding <=> '{lit}')::numeric, 6) "
@@ -76,6 +79,7 @@ def retrieve(vec, k=20):
     return rows
 
 def rerank(q, docs, top_n=3):
+    """调百炼重排取前 n；返回 [(原索引, 分数)]，失败返回 None 由调用方降级。"""
     d, el, err = call(ORIGIN + "/api/v1/services/rerank/text-rerank/text-rerank",
                       {"model": RR, "input": {"query": q, "documents": [x["content"] for x in docs]},
                        "parameters": {"return_documents": False, "top_n": top_n}}, "rerank")
@@ -85,6 +89,7 @@ def rerank(q, docs, top_n=3):
     return [(r["index"], round(float(r.get("relevance_score", 0)), 4)) for r in res], el, None
 
 def generate(q, ctx):
+    """带上下文生成回答；固定 enable_thinking=false、max_tokens=1024、温度 0.2。"""
     blocks = "\n\n".join(f"[{c['doc']}#{c['seq']}] {c['content']}" for c in ctx)
     body = {"model": LLM,
             "messages": [
@@ -106,6 +111,7 @@ UNANSWERABLE = [
 REFUSE_HINT = ("没有", "未提供", "无法", "不包含", "不可", "无法回答", "暂无", "资料中未")
 
 def main():
+    """跑 20 题主流程 + 5 道无答案题，产出 results.json 与摘要。"""
     qs = json.loads((D2 / "questions.json").read_text(encoding="utf-8"))
     rows, latencies = [], []
     for item in qs:

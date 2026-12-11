@@ -29,6 +29,7 @@ BATCH = 10
 STATS = {"calls": 0, "fail": 0}
 
 def post(url, body):
+    """发一次 JSON POST；异常统一转成 code，不向上抛。"""
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
     t0 = time.time()
@@ -41,6 +42,7 @@ def post(url, body):
         return -1, None, time.time() - t0
 
 def call(url, body):
+    """带 2 次退避重试的调用；失败计数用于报告。"""
     for i in range(RETRIES + 1):
         code, data, el = post(url, body)
         STATS["calls"] += 1
@@ -52,18 +54,21 @@ def call(url, body):
     return None, el
 
 def psql(sql, stdin=None):
+    """执行 SQL 或 COPY；失败抛异常，避免静默丢数据。"""
     p = subprocess.run(PSQL_BASE + ["-c", sql], input=(stdin or "").encode(), capture_output=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.decode()[:300])
     return p.stdout.decode()
 
 def psql_t(sql):
+    """只取单值的查询（-tAc），用于 count 一类结果。"""
     p = subprocess.run(PSQL_BASE[:-2] + ["-tAc", sql], capture_output=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.decode()[:300])
     return p.stdout.decode().strip()
 
 def cut(text, size, ov):
+    """按固定字符数与重叠切块；中文按字符切，避免截断多字节。"""
     out, i = [], 0
     while i < len(text):
         out.append(text[i:i + size])
@@ -73,6 +78,7 @@ def cut(text, size, ov):
     return out
 
 def ingest(table, size, ov):
+    """把长文档按指定块大小入库到目标表，返回块数、token 与耗时。"""
     files = sorted(LONG.glob("*.md"))
     rows, tokens, t0 = [], 0, time.time()
     for f in files:
@@ -95,6 +101,7 @@ def ingest(table, size, ov):
             "rows_in_db": int(psql_t(f"SELECT count(*) FROM {table};"))}
 
 def search(table, vec, k=20):
+    """在指定表上取 top-k 块；无向量索引，顺序扫描。"""
     lit = "[" + ",".join(f"{x:.7f}" for x in vec) + "]"
     sql = (f"SELECT doc_id, seq, replace(content, E'\\t', ' ') FROM {table} "
            f"ORDER BY embedding <=> '{lit}' LIMIT {k};")
@@ -109,6 +116,7 @@ def search(table, vec, k=20):
     return out
 
 def rerank(q, docs, n=3):
+    """重排取前 n；失败返回 None，调用方退化为原序。"""
     d, el = call(ORIGIN + "/api/v1/services/rerank/text-rerank/text-rerank",
                  {"model": RR, "input": {"query": q, "documents": [x["content"] for x in docs]},
                   "parameters": {"return_documents": False, "top_n": n}})
@@ -118,6 +126,7 @@ def rerank(q, docs, n=3):
             for r in (d.get("output") or {}).get("results", [])], el
 
 def main():
+    """对两种切块配置各跑 10 题，比较 recall@20/@3 并写 results.json。"""
     qs = json.loads((D3B / "questions.json").read_text(encoding="utf-8"))
     report = {}
     for size, ov, table in CFGS:

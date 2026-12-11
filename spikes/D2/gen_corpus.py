@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # 生成 D2 语料：25 篇中文文档 + 20 题 golden set
 # 只用于 Spike，不进产品代码；语料为自造，便于确定 recall 的真值。
+"""D2 语料生成器：产出 26 篇中文短文档与 20 题 golden set（自造语料，便于确定召回真值）。"""
 import json, os, pathlib
 
 OUT = pathlib.Path(__file__).parent / "corpus"

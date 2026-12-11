@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # D3b 语料：把 D2 的短文档合并成 4 篇长文档（2,000–10,000 字），并给 10 道带"事实串"的题
 # 事实串用于判命中，避免合并后按文档判 recall 失去意义。
+"""D3b 语料构造：把 26 篇短文档合并成 4 本长手册（2,000–10,000 字），供切块对比使用。"""
 import json, pathlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

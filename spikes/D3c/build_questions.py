@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # D3c 题库：50 题，标注"答案单句(S)"与"答案跨段(C)"，每题给出必须命中的事实串。
 # 事实串必须是长文档里逐字出现的片段，用于判命中（合并后按文档判 recall 无区分度）。
+"""D3c 题库构造：50 题，30 道"答案单句" + 20 道"答案跨段"，每题带必须命中的事实串。"""
 import json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

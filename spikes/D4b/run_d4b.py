@@ -18,6 +18,7 @@ BASE, KEY = E["BAILIAN_BASE_URL"].rstrip("/"), E["BAILIAN_API_KEY"]
 qs = [x["q"] for x in json.loads((ROOT / "spikes" / "D2" / "questions.json").read_text(encoding="utf-8"))]
 
 def stream(model, prompt, timeout=60):
+    """流式生成：记录首字耗时、总耗时与 usage；失败返回 err 字段而不是抛异常。"""
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
             "enable_thinking": False, "max_tokens": 1024, "temperature": 0.2,
             "stream": True, "stream_options": {"include_usage": True}}
@@ -52,6 +53,7 @@ def stream(model, prompt, timeout=60):
             "chars": len("".join(text)), "err": err}
 
 def p(vals, q):
+    """取分位数（最近秩法）；空列表返回 0，避免除零。"""
     if not vals:
         return 0
     vals = sorted(vals)
@@ -59,6 +61,7 @@ def p(vals, q):
     return round(vals[idx], 3)
 
 def main():
+    """两型号各跑 20 题，汇总 TTFT/总耗时/token 并写 results.json。"""
     report = {}
     for label, model in MODELS:
         rows = []
