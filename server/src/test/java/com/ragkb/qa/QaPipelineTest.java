@@ -62,6 +62,8 @@ class QaPipelineTest {
     private static final AtomicBoolean FAIL_AFTER_TOKEN = new AtomicBoolean(false);
     /** 假 LLM 是否在发第一个 token 前就失败。 */
     private static final AtomicBoolean FAIL_BEFORE_TOKEN = new AtomicBoolean(false);
+    /** 假 LLM 最近一次收到的完整 messages，用于断言发给模型的上下文内容。 */
+    static final List<Map<String, String>> LAST_MESSAGES = new ArrayList<>();
 
     @TestConfiguration
     static class Fakes {
@@ -107,6 +109,10 @@ class QaPipelineTest {
                                      AtomicBoolean cancelled, Consumer<String> onToken)
                         throws LlmClient.LlmException {
                     LLM_CALLS.incrementAndGet();
+                    synchronized (LAST_MESSAGES) {
+                        LAST_MESSAGES.clear();
+                        LAST_MESSAGES.addAll(messages);
+                    }
                     if (FAIL_BEFORE_TOKEN.get()) {
                         throw new LlmClient.LlmException("fake llm down", null);
                     }
@@ -373,6 +379,56 @@ class QaPipelineTest {
         assertThat(sink.names).doesNotContain("refusal");
         assertThat(sink.names).contains("correction");
         assertThat(String.join("|", sink.payloads)).contains("需求发起");
+    }
+
+    /**
+     * 制度编号顺序与自然办理顺序不一致时，抽取答案按办理阶段排序（需求发起在前、异议处理在后），
+     * 并保留原制度编号备注，避免“请假流程”的第一条就是异议处理这种文不对题。
+     */
+    @Test
+    void processExtractOrdersByStageNotByArticleNumber() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        String content = "第一条　流程环节1\n"
+                + "　异议处理：当事人对办理结果有异议的，可向人力资源部提出书面复核申请。\n"
+                + "\n"
+                + "第四条　流程环节4\n"
+                + "　需求发起：由当事人或用人部门填写标准申请单据，附必要证明材料后提交人力资源部。\n"
+                + "\n"
+                + "第八条　流程环节8\n"
+                + "　执行办理：审批通过后，人力资源部组织落实并向当事人反馈办理结果。\n";
+        jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                "ext-doc", 1, content, literal(0));
+        SCRIPT.add("[[NO_ANSWER]]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("请假的流程是什么？", uid("internal_user"), "internal_user", "internal",
+                sink, new AtomicBoolean(false));
+        String correction = sink.first("correction");
+        assertThat(correction).isNotNull();
+        assertThat(correction.indexOf("需求发起")).isLessThan(correction.indexOf("执行办理"));
+        assertThat(correction.indexOf("执行办理")).isLessThan(correction.indexOf("异议处理"));
+        assertThat(correction).contains("按办理顺序整理", "流程环节4");
+    }
+
+    /**
+     * 流程类问题要把 top1 文档的相邻块并入上下文：
+     * 500 字切块会把“流程环节”列表切断，不扩展的话模型只看到被截断的后半段。
+     */
+    @Test
+    void procedureQuestionExpandsNeighborChunksIntoContext() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        // seedDoc 已占 seq0；改写其内容并补齐 seq1~3，向量与问题同向（距离 0）保证进入候选
+        jdbc.update("UPDATE ragkb.chunks SET content=? WHERE doc_id='ext-doc' AND seq=0",
+                "第0段内容　流程环节0　相关说明");
+        for (int seq = 1; seq <= 3; seq++) {
+            jdbc.update("INSERT INTO ragkb.chunks(doc_id,seq,content,embedding) VALUES (?,?,?,CAST(? AS vector))",
+                    "ext-doc", seq, "第" + seq + "段内容　流程环节" + seq + "　相关说明", literal(3));
+        }
+        SCRIPT.add("正常回答");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("请假的流程是什么？", uid("internal_user"), "internal_user", "internal",
+                sink, new AtomicBoolean(false));
+        String userMsg = LAST_MESSAGES.get(LAST_MESSAGES.size() - 1).get("content");
+        assertThat(userMsg).contains("流程环节0", "流程环节1", "流程环节2", "流程环节3");
     }
 
     /** 流中断：已发 token 后失败必须 unavailable(partial)，不能算 no_answer 拒答。 */

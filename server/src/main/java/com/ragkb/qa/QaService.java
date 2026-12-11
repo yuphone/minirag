@@ -63,6 +63,26 @@ public class QaService {
     private static final java.util.regex.Pattern FLOW_NUMBER =
             java.util.regex.Pattern.compile("流程环节\\s*(\\d+)");
 
+    /**
+     * 常见办理阶段到自然顺序的映射（数组下标即顺序）。
+     *
+     * 合成制度里“流程环节N”的编号顺序不是自然办理顺序（例如 T07 环节1 是异议处理、
+     * 环节4 才是需求发起），按编号输出会显得文不对题。抽取后按这里定义的
+     * 办理顺序重新排列：发起 -> 审核 -> 核定 -> 审批 -> 执行 -> 归档 ->
+     * 抽查/反馈 -> 统计 -> 异议 -> 宣贯/收尾。
+     */
+    private static final List<String> STAGE_ORDER = List.of(
+            "需求发起", "申请提交", "需求提报",
+            "材料审核",
+            "标准核定",
+            "审批流转",
+            "执行办理", "过程跟踪", "资源调配", "订单跟踪",
+            "记录归档", "费用登记",
+            "复核抽查", "回访评价", "投诉处理",
+            "统计分析", "月度复盘", "过程复盘", "计划汇总",
+            "异议处理",
+            "宣贯更新", "年度预算", "闭环销项");
+
     private final RetrievalService retrieval;
     private final RerankClient rerank;
     private final LlmClient llm;
@@ -172,6 +192,28 @@ public class QaService {
             return;
         }
 
+        // 流程类问题：把 top1 所在文档的相邻块并入上下文（±3）。
+        // 500 字切块常把“流程环节”列表切断，模型只看到后半段就会答非所问或整体拒答；
+        // 扩展后即使仍拒答，也有确定性流程抽取兜底。失败不影响主流程。
+        if (PROCEDURE_HINTS.stream().anyMatch(question::contains) && !context.isEmpty()) {
+            try {
+                Chunk top = context.get(0);
+                java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+                for (Chunk c : context) {
+                    seen.add(c.id());
+                }
+                List<Chunk> expanded = new ArrayList<>(context);
+                for (Chunk n : retrieval.neighbors(top.docId(), top.seq(), 3)) {
+                    if (seen.add(n.id())) {
+                        expanded.add(n);
+                    }
+                }
+                context = expanded;
+            } catch (Exception e) {
+                log.warn("neighbor expansion failed: {}", e.getMessage());
+            }
+        }
+
         String blocks = context.stream()
                 .map(c -> "[" + c.id() + "] " + c.content())
                 .reduce((a, b) -> a + "\n\n" + b).orElse("");
@@ -235,6 +277,9 @@ public class QaService {
      * 多块上下文下模型偶尔整体拒答；对流程类问题直接把文档里的流程条目抽出来，
      * 比再次依赖模型更稳，也不会跨文档编造。
      *
+     * 输出顺序按 STAGE_ORDER 的办理阶段排序（需求发起在前、异议处理在后），
+     * 制度编号只作括号备注；未识别的阶段名保持原编号顺序排在已识别条目之后。
+     *
      * @param question 用户问题
      * @param context  当前上下文（首块是重排第一名）
      * @return 抽取结果；没有流程块返回 null
@@ -244,12 +289,13 @@ public class QaService {
         if (chunks.isEmpty()) {
             return null;
         }
-        // 同一文档的流程块合并后按“流程环节N”排序，避免只输出后半段导致文不对题
-        Map<Integer, ProcessEntry> entries = new java.util.TreeMap<>();
+        // 同一环节号在相邻块里可能重复出现（切块边界），按编号去重保序
+        Map<Integer, ProcessEntry> byNumber = new java.util.TreeMap<>();
         for (Chunk chunk : chunks) {
             String[] lines = chunk.content().split("\\R");
             for (int i = 0; i < lines.length; i++) {
-                String heading = lines[i].trim();
+                // 语料里部分标题带 Markdown 前缀（如 "### 第八条"），展示前剥掉
+                String heading = lines[i].trim().replaceAll("^#+\\s*", "");
                 java.util.regex.Matcher matcher = FLOW_NUMBER.matcher(heading);
                 if (!matcher.find()) {
                     continue;
@@ -268,23 +314,54 @@ public class QaService {
                         break;
                     }
                 }
-                entries.putIfAbsent(number, new ProcessEntry(number, heading, description, chunk));
+                byNumber.putIfAbsent(number, new ProcessEntry(number, heading, description, chunk));
             }
         }
-        if (entries.isEmpty()) {
+        if (byNumber.isEmpty()) {
             return null;
         }
-        StringBuilder answer = new StringBuilder("根据资料，流程主要环节如下（按制度编号）：\n\n");
-        for (ProcessEntry entry : entries.values()) {
+        List<ProcessEntry> entries = new ArrayList<>(byNumber.values());
+        // 先按办理阶段排，同阶段（或都未识别）再按制度编号，保证输出稳定
+        entries.sort(java.util.Comparator
+                .comparingInt((ProcessEntry e) -> stageRank(stageName(e)))
+                .thenComparingInt(ProcessEntry::number));
+        StringBuilder answer = new StringBuilder("根据资料，办理流程主要环节如下（按办理顺序整理）：\n\n");
+        for (ProcessEntry entry : entries) {
             String detail = entry.description();
-            String name = detail.contains("：") ? detail.substring(0, detail.indexOf('：')) : entry.heading();
-            answer.append(entry.number()).append(". ").append(name);
+            String name = stageName(entry);
+            answer.append(name);
             if (detail.contains("：")) {
                 answer.append('：').append(detail.substring(detail.indexOf('：') + 1));
+            }
+            // 标题（含制度编号）与展示名不同时才加备注，避免同文重复
+            if (!entry.heading().equals(name)) {
+                answer.append("（制度编号：").append(entry.heading()).append("）");
             }
             answer.append(" [").append(entry.chunk().id()).append("]\n\n");
         }
         return new ProcessExtract(answer.toString(), chunks);
+    }
+
+    /**
+     * 环节的展示名称：描述里“阶段名：”的冒号前缀；没有描述或没有冒号时退回原标题。
+     * 同时用于展示与阶段排序识别。
+     */
+    private String stageName(ProcessEntry entry) {
+        String detail = entry.description();
+        return detail.contains("：") ? detail.substring(0, detail.indexOf('：')) : entry.heading();
+    }
+
+    /**
+     * 环节名称对应的办理顺序（STAGE_ORDER 下标）；未识别的名称返回大值，
+     * 使其排到已识别条目之后并按制度编号保持相对顺序。
+     */
+    private int stageRank(String name) {
+        for (int i = 0; i < STAGE_ORDER.size(); i++) {
+            if (name.contains(STAGE_ORDER.get(i))) {
+                return i;
+            }
+        }
+        return STAGE_ORDER.size();
     }
 
     /** 一个流程环节：编号、原文标题、下一行描述、来源块。 */
