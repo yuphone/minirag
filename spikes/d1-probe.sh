@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# D1b 百炼连通性探测：生成 / 嵌入 / 重排各一次
-# 只把 .env 的键值读进环境变量；不打印 Key，不写日志文件。
+# D1b 百炼连通性探测：生成 / 嵌入 / 重排各一次。
+#
+# 设计约束：
+# - 只把 .env 的键值读进环境变量，不打印 Key、不落日志；
+# - 先生成、再嵌入、再重排；兼容接口失败时自动回退原生接口；
+# - 失败只输出 http_code 与截断后的原始错误，不猜测原因。
+#
+# 用法：bash spikes/d1-probe.sh
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
@@ -19,6 +25,7 @@ RERANK_MODEL_ID="${RERANK_MODEL_ID:-gte-rerank-v2}"
 BASE="${BAILIAN_BASE_URL%/}"
 ORIGIN="$(printf '%s' "$BASE" | awk -F/ '{print $1"//"$3}')"
 
+# show：解析响应文件，打印 model、token 或向量维度等关键字段
 show() { # label file code time
   python3 - "$1" "$2" "$3" "$4" <<'PY'
 import json,sys
@@ -39,6 +46,7 @@ else:
 PY
 }
 
+# call：发一次请求并调用 show 输出；同时把临时文件与 http_code 留给调用方判断
 call() { # label url json
   local label="$1" url="$2" data="$3" tmp; tmp="$(mktemp)"
   local out code tm

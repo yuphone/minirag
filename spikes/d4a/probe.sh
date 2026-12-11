@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# D4a 六项演示 + 对抗测试，输出原始响应到 spikes/D4a/raw/
+# D4a 六项演示 + 对抗测试。
+#
+# 覆盖：登录（含错误口令）、未登录查询、客户越权查询、内部用户对照、
+#       角色限制、发布前后可见性、导出与审计、紧急下线耗时。
+# 输出：每个请求的原始响应写入 spikes/D4a/raw/，stdout 只打印判定所需的关键字段。
+# 前置：服务已在 127.0.0.1:8081 启动，且库内有 Schema 生成的种子数据。
 set -u
 BASE=http://127.0.0.1:8081
 RAW="$(cd "$(dirname "$0")" && pwd)/raw"
 mkdir -p "$RAW"
 
+# post：POST 并把响应体写入指定文件，stdout 只回 http_code
 post() { local u="$1" o="$2"; shift 2; curl -s -o "$o" -w '%{http_code}' -X POST "$u" "$@"; }
+# get：GET 并把响应体写入指定文件，stdout 只回 http_code
 get()  { local u="$1" o="$2"; shift 2; curl -s -o "$o" -w '%{http_code}' "$u" "$@"; }
 
 echo "== 1. 登录 =="

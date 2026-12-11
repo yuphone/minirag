@@ -10,6 +10,7 @@ CHUNK, OVERLAP = 250, 25     # 语料篇均约 435 字，500 字块切不开，�
 PSQL_BASE = ["docker", "exec", "-i", "pg-rag", "psql", "-U", "ragkb", "-d", "ragkb", "-v", "ON_ERROR_STOP=1"]
 
 def load_env():
+    """把仓库根目录的 .env 读成字典；只做键值切分与去引号，不打印任何值。"""
     env = {}
     for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -23,6 +24,7 @@ BASE, KEY = E["BAILIAN_BASE_URL"].rstrip("/"), E["BAILIAN_API_KEY"]
 EMB = E.get("EMBEDDING_MODEL_ID", "text-embedding-v4")
 
 def post(url, body, timeout=90):
+    """单次 POST；返回 (http_code, json|None, 耗时秒, 错误摘要|None)，异常一律转成返回值。"""
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + KEY, "Content-Type": "application/json"})
     t0 = time.time()
@@ -35,6 +37,7 @@ def post(url, body, timeout=90):
         return -1, None, time.time() - t0, repr(e)[:200]
 
 def embed(texts, n):
+    """只发前 n 条文本，返回恰好 n 个 1024 维向量与本次 usage.token；失败时返回错误描述。"""
     """只发前 n 条，返回恰好 n 个向量。"""
     code, data, el, err = post(BASE + "/embeddings",
                                {"model": EMB, "input": texts[:n], "dimensions": 1024})
@@ -44,6 +47,7 @@ def embed(texts, n):
     return None, 0, el, f"http={code} {err}"
 
 def probe_limit(texts):
+    """按 25/10/5/1 逐档试探批量上限：整批成功才算该档可用，返回 (上限, 试探记录)。"""
     tried = []
     for n in (25, 10, 5, 1):
         if len(texts) < n:
@@ -55,18 +59,21 @@ def probe_limit(texts):
     return 1, tried
 
 def psql(sql, stdin=None):
+    """执行任意 SQL 或 COPY 语句；stdin 用于 COPY 数据。失败抛异常，避免静默丢数据。"""
     p = subprocess.run(PSQL_BASE + ["-c", sql], input=(stdin or "").encode(), capture_output=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.decode()[:400])
     return p.stdout.decode()
 
 def psql_t(sql):
+    """只取单值的查询（-tAc）：用于 count(*) 这类不需要表头的结果。"""
     p = subprocess.run(PSQL_BASE[:-2] + ["-tAc", sql], capture_output=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.decode()[:400])
     return p.stdout.decode().strip()
 
 def cut(text):
+    """按固定字符数切块并保留重叠；中文按字符切，不按字节，避免截断多字节字符。"""
     out, i = [], 0
     while i < len(text):
         out.append(text[i:i + CHUNK])
@@ -76,6 +83,10 @@ def cut(text):
     return out
 
 def main():
+    """全量采集：读语料 -> 探批量 -> 建表 -> 逐篇嵌入 -> COPY 入库 -> 写指标。
+
+    指标写入 spikes/D2/metrics.json（每篇的字符数、块数、token、耗时、调用次数、错误）。
+    """
     files = sorted(CORPUS.glob("*.md"))
     doc_chunks = []
     for f in files:
