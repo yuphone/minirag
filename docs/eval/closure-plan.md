@@ -31,9 +31,10 @@ B9 关闭；2C2G/20/5000 未验证；ops-db-roles 未实施；customer-portal �
 
 ### 任务下落
 
-- **1.3 + 6.2 → `real-corpus-eval`（待开）**：用真实对外语料替换合成题集（20–50 篇），重跑 recall@3 / AUC / 拒答，并重新标注阈值；B9 前完成。不在 eval-harness 内重开。
+- **1.3 + 6.2 → `real-corpus-eval`（待开）**：用内部试点收集的 200–500 份真实文档 + 50 个真实问题替换合成题集，重跑 recall@3 / AUC / 拒答，并重新标注阈值；B9 前完成。不在 eval-harness 内重开。
 - **7.6 未做，原因写明**：本次五项未包含 7.6，故未勾。服务端 `unavailable(partial=true)`、qa_log=`unavailable`、审计已由 `QaPipelineTest.failureAfterFirstTokenIsUnavailableNotRefusal` 覆盖；`console.js` 也会追加“回答未完成”并隐藏反馈。缺的是**浏览器级/HTTP 端到端验证**“禁用反馈 + 未完成标记”，因此保持未勾，归入 `customer-portal` 的对外 UI 验收（B9 阻塞项）。
-- 归档记录保持 23/26；1.3/6.2 不在归档内补勾，避免把“另开变更”写成已完成。
+- 归档记录改为 **23/23**：1.3/6.2/7.6 已从归档 `tasks.md` 移除，不勾选；三条去向与理由写在 `openspec/changes/archive/2026-12-11-eval-harness/ARCHIVE-NOTES.md`（1.3/6.2 → `real-corpus-eval`，7.6 → `customer-portal`）。
+- 归档 lint：`openspec validate --archived` **10 passed, 0 failed**。另修正历史归档 `2026-12-11-web-console-internal` 的 9/10：其浏览器实测已完成（`docs/evidence/smoke-2026-12-11/README.md`，6 张截图），按证据勾选并注明来源，非本次 eval-harness 范围。
 
 ### refusal-hardening 待办（B9 前，另开）
 
@@ -43,7 +44,7 @@ B9 关闭；2C2G/20/5000 未验证；ops-db-roles 未实施；customer-portal �
 
 ### real-corpus-eval 范围（1.3 + 6.2）
 
-- 20–50 篇真实对外语料 + 独立题集（含 no_answer），替换合成集；
+- 200–500 份真实文档 + 50 个真实问题（含 no_answer），替换合成集；
 - 重跑 recall@3 / AUC / 拒答 / 三段耗时，报告标“真实语料”；
 - 在真实语料上重标阈值；`recall@3 ≥ 0.7` 才可作为 B9 召回证据。
 
@@ -57,9 +58,11 @@ B9 关闭；2C2G/20/5000 未验证；ops-db-roles 未实施；customer-portal �
 6. `refusal-hardening` 未做：`hn08` 类“无法确认”语义拒答漏检。
 7. `customer-portal` 未建：对外入口不存在，含 7.6 的浏览器级验证未做。
 8. 合规五项已书面确认并归档（该项已满足）；真实语料重标阈值前，0.10 只作极低分早退，不得当质量门槛。
+9. 生产 TLS/HTTPS 未落地：当前纯 HTTP 本机，`COOKIE_SECURE` 默认 false；需 Nginx/证书、Secure Cookie、HSTS 与验收（ADR §10 缺口 5）。
+10. 备份与恢复演练（DB + 文件）未做：无生产备份策略与恢复演练记录；需覆盖 PostgreSQL 与上传文件、明确 RPO/RTO 并留演练证据。
 
 ### 下一步顺序
 
-按确认顺序执行：`ops-db-roles` 实施 → `real-corpus-eval`（1.3/6.2 真实语料）→ 2C2G/20 并发（含 5,000 份）→ `customer-portal`；`refusal-hardening` 与 7.6 的端到端验证作为 B9 前置补齐。
+内部试点开始（ADR 已 Accepted，仅内部）：收集 **200–500 份真实文档 + 50 个真实问题**；并行 `ops-db-roles` 实施。随后 `real-corpus-eval`（1.3/6.2，用上述语料与问题）→ 2C2G/20 并发（含 5,000 份）→ `customer-portal`；`refusal-hardening`、7.6 端到端、TLS/HTTPS、备份恢复演练作为 B9 前置补齐。
 **B9 仍关闭。**
 
