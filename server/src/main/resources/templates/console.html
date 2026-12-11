@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作台 · RAG 知识库</title>
+  <link rel="stylesheet" th:href="@{/app.css}">
+  <script th:src="@{/console.js}" defer></script>
+</head>
+<body>
+<header class="bar">
+  <strong>RAG 知识库</strong>
+  <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
+  <button id="logout" type="button" class="ghost">退出</button>
+</header>
+
+<main class="grid">
+  <section class="card">
+    <h2>资料</h2>
+    <form id="upload-form" class="stack">
+      <input id="file" type="file" accept=".txt,.md" required>
+      <button type="submit">上传</button>
+      <p id="upload-msg" class="hint" role="status"></p>
+    </form>
+    <ul id="doc-list" class="list"></ul>
+    <p class="hint">状态为“处理中”时每 2 秒自动刷新；仅显示你有权查看的资料。</p>
+  </section>
+
+  <section class="card">
+    <h2>提问</h2>
+    <form id="ask-form" class="stack">
+      <textarea id="question" rows="3" maxlength="200" placeholder="用一句话描述你的问题" required></textarea>
+      <button type="submit">提问</button>
+    </form>
+    <div id="answer-state" class="hint" hidden>引用校验中，暂不可复制或反馈…</div>
+    <div id="answer" class="answer" aria-live="polite"></div>
+    <div id="citations" class="citations"></div>
+    <div id="feedback" class="row" hidden>
+      <button type="button" data-verdict="useful">有用</button>
+      <button type="button" data-verdict="not_useful">没用</button>
+      <button type="button" data-verdict="wrong_citation">引用错了</button>
+      <span id="feedback-msg" class="hint"></span>
+    </div>
+  </section>
+
+  <section class="card" th:if="${isAdmin}" data-testid="publish-actions">
+    <h2>发布 / 下线（管理员）</h2>
+    <form id="publish-form" class="stack">
+      <input id="publish-doc" type="text" placeholder="资料 docId" required>
+      <div class="row">
+        <button type="submit" data-action="publish">发布</button>
+        <button type="submit" data-action="unpublish" class="ghost">下线</button>
+      </div>
+      <p id="publish-msg" class="hint" role="status"></p>
+    </form>
+  </section>
+</main>
+</body>
+</html>

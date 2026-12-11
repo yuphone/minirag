@@ -1,30 +1,69 @@
 package com.ragkb.web;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import com.ragkb.auth.SessionService;
+
 /**
- * 占位页控制器：只负责把 bootstrap 阶段的"壳"渲染出来。
+ * 页面路由：登录页与内部工作台。
  *
- * 边界（见 ADR-0002）：
- * - 不做业务 UI，不查库、不调模型；
- * - 页面上明确写"未接业务"，避免被误当成可用功能；
- * - 后续 web-console / customer-portal 各自新增控制器，不往这里堆逻辑。
+ * 页面不在 /api/** 下，因此不经过 SessionInterceptor；这里显式解析会话：
+ * - 无会话访问工作台 -> 302 到 /login（不渲染任何数据）；
+ * - 有会话 -> 把 role/username 传给模板，按钮显隐由服务端决定（不只靠前端 JS）。
  */
 @Controller
 public class PageController {
 
-    /**
-     * GET /：渲染占位首页。
-     *
-     * @param model 传入版本与状态文案，供模板展示；不传任何用户数据
-     * @return 模板名 index
-     */
+    /** 会话解析（含空闲/绝对超时判定）。 */
+    private final SessionService sessions;
+
+    public PageController(SessionService sessions) {
+        this.sessions = sessions;
+    }
+
+    /** 登录页：已登录用户直接进工作台。 */
+    @GetMapping("/login")
+    public String login(HttpServletRequest req) {
+        return current(req) == null ? "login" : "redirect:/console";
+    }
+
+    /** 根路径：统一跳工作台（未登录会被工作台再跳到登录页）。 */
     @GetMapping("/")
-    public String index(Model model) {
-        model.addAttribute("version", "0.1.0");
-        model.addAttribute("stage", "bootstrap");
-        return "index";
+    public String index() {
+        return "redirect:/console";
+    }
+
+    /**
+     * 内部工作台。客户账号也能登录（用于"客户看到什么"的对照），但页面不渲染发布按钮。
+     */
+    @GetMapping("/console")
+    public String console(HttpServletRequest req, Model model) {
+        SessionService.Current cur = current(req);
+        if (cur == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("username", cur.username());
+        model.addAttribute("role", cur.role());
+        model.addAttribute("isAdmin", "admin".equals(cur.role()));
+        return "console";
+    }
+
+    /** 从 SID cookie 解析当前会话；无效返回 null。 */
+    private SessionService.Current current(HttpServletRequest req) {
+        Cookie[] cookies = req.getCookies();
+        if (cookies == null) {
+            return null;
+        }
+        for (Cookie c : cookies) {
+            if ("SID".equals(c.getName())) {
+                return sessions.resolve(c.getValue());
+            }
+        }
+        return null;
     }
 }

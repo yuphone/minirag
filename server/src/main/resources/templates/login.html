@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · RAG 知识库</title>
+  <link rel="stylesheet" th:href="@{/app.css}">
+  <script th:src="@{/console.js}" defer></script>
+</head>
+<body>
+<main class="card card-narrow">
+  <h1>RAG 知识库</h1>
+  <p class="tag">内部工作台</p>
+  <form id="login-form" class="stack">
+    <label>账号 <input id="username" name="username" autocomplete="username" required></label>
+    <label>口令 <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">登录</button>
+    <p id="login-error" class="error" role="alert" hidden></p>
+  </form>
+</main>
+</body>
+</html>

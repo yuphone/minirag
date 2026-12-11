@@ -1,9 +1,11 @@
 package com.ragkb.qa;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,9 +33,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.ragkb.ingest.EmbeddingClient;
+import com.ragkb.ingest.IngestionWorker;
 
 /**
  * retrieval-answering 的验收测试：ACL 隔离、recall、越界拦截、强制拒答、
@@ -130,6 +134,8 @@ class QaPipelineTest {
     private RetrievalService retrieval;
     @Autowired
     private QaService qa;
+    @Autowired
+    private IngestionWorker ingestionWorker;
     private final ObjectMapper om = new ObjectMapper();
     private final BCryptPasswordEncoder enc = new BCryptPasswordEncoder();
 
@@ -169,6 +175,7 @@ class QaPipelineTest {
         jdbc.execute("TRUNCATE ragkb.audit_log, ragkb.sess, ragkb.feedback, ragkb.qa_log, ragkb.doc_acl, ragkb.chunks, ragkb.doc, ragkb.app_user RESTART IDENTITY CASCADE");
         jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES (?,?,?)", "internal_user", enc.encode("Passw0rd!"), "internal");
         jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES (?,?,?)", "customer", enc.encode("Passw0rd!"), "customer");
+        jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES (?,?,?)", "internal_admin", enc.encode("Passw0rd!"), "admin");
         LLM_CALLS.set(0);
         TOKEN_DELAY_MS.set(0);
         RERANK_FAILS.set(false);
@@ -346,6 +353,87 @@ class QaPipelineTest {
         assertThat(sink.names).doesNotContain("done");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.audit_log WHERE result='cancelled'",
                 Integer.class)).isEqualTo(1);
+    }
+
+    /** 旅程 1：上传 -> ready -> 提问 -> 引用 -> 反馈。 */
+    @Test
+    void journeyUploadAskCiteFeedback() throws Exception {
+        Cookie[] c = login();
+        MockMultipartFile f = new MockMultipartFile("file", "j.md", "text/plain",
+                "旅程资料正文 A".getBytes(StandardCharsets.UTF_8));
+        String body = mvc.perform(multipart("/api/v1/documents").file(f).cookie(c)
+                        .header("X-XSRF-TOKEN", c[1].getValue()))
+                .andReturn().getResponse().getContentAsString();
+        String docId = om.readTree(body).get("docId").asText();
+        ingestionWorker.processOne();
+        assertThat(jdbc.queryForObject("SELECT status FROM ragkb.doc WHERE doc_id=?", String.class, docId))
+                .isEqualTo("ready");
+
+        SCRIPT.add("旅程结论 [" + docId + "#0]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 旅程问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.first("citations")).contains(docId);
+        String answerId = jdbc.queryForObject("SELECT answer_id FROM ragkb.qa_log ORDER BY created_at DESC LIMIT 1", String.class);
+        String fb = "{\"answerId\":\"" + answerId + "\",\"verdict\":\"useful\"}";
+        mvc.perform(post("/api/v1/feedback").cookie(c).header("X-XSRF-TOKEN", c[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content(fb))
+                .andExpect(status().isAccepted());
+    }
+
+    /** 旅程 2：管理员发布 -> 客户列表可见。 */
+    @Test
+    void journeyPublishMakesVisibleToCustomer() throws Exception {
+        jdbc.update("INSERT INTO ragkb.doc(doc_id,title,visibility,published,status,content_hash) VALUES ('ext-j','对外手册','external',FALSE,'ready','h1')");
+        grantToCustomer("ext-j");
+        Cookie[] admin = loginAs("internal_admin");
+        mvc.perform(post("/api/v1/documents/ext-j/publish").cookie(admin)
+                        .header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"published\":true}"))
+                .andExpect(status().isOk());
+        assertThat(customerDocs()).contains("ext-j");
+    }
+
+    /** 旅程 3：下线 -> 客户列表不可见。 */
+    @Test
+    void journeyUnpublishHidesFromCustomer() throws Exception {
+        jdbc.update("INSERT INTO ragkb.doc(doc_id,title,visibility,published,status,content_hash) VALUES ('ext-j','对外手册','external',TRUE,'ready','h1')");
+        grantToCustomer("ext-j");
+        Cookie[] admin = loginAs("internal_admin");
+        mvc.perform(post("/api/v1/documents/ext-j/publish").cookie(admin)
+                        .header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"published\":false}"))
+                .andExpect(status().isOk());
+        assertThat(customerDocs()).doesNotContain("ext-j");
+    }
+
+    /** 给客户账号授予某文档的 ACL（否则列表天然为空，测不出"发布/下线"的差异）。 */
+    private void grantToCustomer(String docId) {
+        Long cid = jdbc.queryForObject("SELECT id FROM ragkb.app_user WHERE username='customer'", Long.class);
+        jdbc.update("INSERT INTO ragkb.doc_acl(doc_id,user_id) VALUES (?,?) ON CONFLICT DO NOTHING", docId, cid);
+    }
+
+    /** 以客户身份拉资料列表，返回 docId 集合。 */
+    private java.util.Set<String> customerDocs() throws Exception {
+        Cookie[] cust = loginAs("customer");
+        String body = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/documents").cookie(cust))
+                .andReturn().getResponse().getContentAsString();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        om.readTree(body).get("items").forEach(n -> ids.add(n.get("doc_id").asText()));
+        return ids;
+    }
+
+    /** 指定账号登录，返回 (SID, XSRF)。 */
+    private Cookie[] loginAs(String username) throws Exception {
+        MvcResult res = mvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + username + "\",\"password\":\"Passw0rd!\"}")).andReturn();
+        String sid = null, xsrf = null;
+        for (String h : res.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("SID=")) sid = h.substring(4, h.indexOf(';'));
+            if (h.startsWith("XSRF-TOKEN=")) xsrf = h.substring(11, h.indexOf(';'));
+        }
+        return new Cookie[]{new Cookie("SID", sid), new Cookie("XSRF-TOKEN", xsrf)};
     }
 
     /** 登录内部账号，返回 (SID, XSRF)。 */
