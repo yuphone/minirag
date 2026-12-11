@@ -113,6 +113,8 @@ def main():
         raise SystemExit("缺少管理员口令：--password 或 PILOT_ADMIN_PASSWORD/EVAL_ADMIN_PASSWORD")
     users = [u.strip() for u in args.grant.replace("，", ",").split(",") if u.strip()]
     exts = {e.strip().lower() for e in args.ext.split(",") if e.strip()}
+    if not users:
+        print("警告：未指定 --grant，入库后只有上传者可见；试点批量入库请显式授权。")
 
     files = [p for p in sorted(Path(args.dir).iterdir())
              if p.is_file() and p.suffix.lower() in exts and args.match in p.name]
