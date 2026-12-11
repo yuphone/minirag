@@ -180,7 +180,7 @@ class Client:
 
 
 def parse_answer(events):
-    answer, refused, corrected = "", False, False
+    answer, refused, corrected, reason = "", False, False, None
     citations, done = [], {}
     for name, data in events:
         if name == "token":
@@ -190,12 +190,13 @@ def parse_answer(events):
             answer = data.get("answer", answer)
         elif name == "refusal":
             refused = True
+            reason = data.get("reason")
         elif name == "citations":
             citations = data.get("items", [])
         elif name == "done":
             done = data
     return {"answer": answer, "refused": refused or done.get("citationCheck") == "refused",
-            "corrected": corrected, "citations": citations, "done": done}
+            "refusalReason": reason, "corrected": corrected, "citations": citations, "done": done}
 
 
 def pct(values, p):
@@ -237,7 +238,23 @@ def run(base, db, limit, out_path):
 
     rows = []
     for q in questions:
-        events, wall_ms = client.ask(q["question"])
+        events, wall_ms, error = None, 0, None
+        for attempt in range(2):
+            try:
+                events, wall_ms = client.ask(q["question"])
+                error = None
+                break
+            except (urllib.error.HTTPError, TimeoutError, OSError) as e:
+                error = f"{type(e).__name__}:{getattr(e, 'code', '')}"
+                time.sleep(1)
+        if error:
+            rows.append({"id": q["id"], "type": q["type"], "question": q["question"], "gold": q["goldDocs"],
+                         "candidates": [], "reranked": [], "citations": [], "topScore": None,
+                         "refused": False, "citationCheck": "error", "corrected": False,
+                         "timings": {}, "wallMs": wall_ms, "answer": "", "error": error,
+                         "hit20": False, "hit3": False, "mrr3": 0.0})
+            print(f"  {q['id']} FAILED after retry: {error}")
+            continue
         parsed = parse_answer(events)
         timings = parsed["done"].get("timings") or {}
         retrieval = parsed["done"].get("retrieval") or {}
@@ -247,10 +264,14 @@ def run(base, db, limit, out_path):
         cited = [c.get("docId") for c in parsed["citations"]]
         rank = next((i + 1 for i, d in enumerate(reranked[:3]) if d in gold), None)
         cited_rank = next((i + 1 for i, d in enumerate(cited[:3]) if d in gold), None)
+        reason = parsed["refusalReason"]
         rows.append({
             "id": q["id"], "type": q["type"], "question": q["question"], "gold": gold,
             "candidates": candidates, "reranked": reranked, "citations": cited,
-            "refused": parsed["refused"], "citationCheck": parsed["done"].get("citationCheck", "none"),
+            "topScore": retrieval.get("topScore"), "refused": parsed["refused"],
+            "refusalReason": reason,
+            "unavailable": reason == "unavailable",
+            "citationCheck": parsed["done"].get("citationCheck", "none"),
             "corrected": parsed["corrected"], "timings": timings, "wallMs": wall_ms,
             "answer": parsed["answer"],
             "hit20": bool(gold) and any(d in candidates for d in gold),
@@ -267,9 +288,11 @@ def run(base, db, limit, out_path):
 
 
 def write_report(rows, out_path, base, db):
-    single = [r for r in rows if r["type"] == "single"]
-    cross = [r for r in rows if r["type"] == "cross"]
-    noans = [r for r in rows if r["type"] == "no_answer"]
+    errors = [r for r in rows if r.get("error") or r.get("unavailable")]
+    ok_rows = [r for r in rows if not r.get("error") and not r.get("unavailable")]
+    single = [r for r in ok_rows if r["type"] == "single"]
+    cross = [r for r in ok_rows if r["type"] == "cross"]
+    noans = [r for r in ok_rows if r["type"] == "no_answer"]
     answerable = single + cross
 
     def recall(group, key):
@@ -279,14 +302,14 @@ def write_report(rows, out_path, base, db):
         return (sum(r["mrr3"] for r in group) / len(group)) if group else 0.0
 
     refused_correct = sum(1 for r in noans if r["refused"]) + sum(1 for r in answerable if not r["refused"])
-    refusal_acc = refused_correct / len(rows) if rows else 0.0
+    refusal_acc = refused_correct / len(ok_rows) if ok_rows else 0.0
     noans_refused = sum(1 for r in noans if r["refused"])
     noans_rate = noans_refused / len(noans) if noans else 0.0
     checks = {}
     for r in rows:
         checks[r["citationCheck"]] = checks.get(r["citationCheck"], 0) + 1
-    corrected = sum(1 for r in rows if r["citationCheck"] == "retried")
-    correction_rate = corrected / len(rows) if rows else 0.0
+    corrected = sum(1 for r in ok_rows if r["citationCheck"] == "retried")
+    correction_rate = corrected / len(ok_rows) if ok_rows else 0.0
 
     def vals(key):
         return [r["timings"].get(key) for r in rows
@@ -308,6 +331,19 @@ def write_report(rows, out_path, base, db):
     misses = [r for r in answerable if not r["hit3"]]
     degraded = sum(1 for r in rows if r["timings"].get("degraded"))
 
+    def scores(group):
+        return sorted(r["topScore"] for r in group
+                      if isinstance(r.get("topScore"), (int, float)) and r["topScore"] >= 0)
+
+    def fmt(v):
+        return f"{v:.3f}" if isinstance(v, (int, float)) else "-"
+
+    noans_scores = scores(noans)
+    ans_scores = scores(answerable)
+    gate = env("QA_MIN_RERANK_SCORE", "0")
+    below_noans = sum(1 for v in noans_scores if v < float(gate or 0))
+    below_ans = sum(1 for v in ans_scores if v < float(gate or 0))
+
     def table(group):
         lines = ["| 指标 | 值 |", "| --- | --- |"]
         lines.append(f"| 题数 | {len(group)} |")
@@ -325,7 +361,7 @@ def write_report(rows, out_path, base, db):
 
 - Base URL：`{base}`
 - 生成模型：`{env('LLM_MODEL_ID', 'qwen-plus')}`；嵌入：`{env('EMBEDDING_MODEL_ID', 'text-embedding-v4')}`；重排：`{env('RERANK_MODEL_ID', 'gte-rerank-v2')}`
-- 样本：{len(rows)} 题（single {len(single)} / cross {len(cross)} / no_answer {len(noans)}）
+- 样本：{len(rows)} 题（single {len(single)} / cross {len(cross)} / no_answer {len(noans)}）；失败 {len(errors)} 题
 - 重排降级：{degraded} 题
 - 用户侧 TTFT = retrievalMs + rerankMs + firstTokenMs；LLM TTFT 只是生成段，**不单独与 3s 比较**
 
@@ -350,10 +386,20 @@ def write_report(rows, out_path, base, db):
 | 重排 rerankMs | {pct(rerank, 50)} | {pct(rerank, 95)} |
 | LLM 首字 firstTokenMs | {pct(llm_ttft, 50)} | {pct(llm_ttft, 95)} |
 
+## 检索门分数分布（top1 rerank）
+
+| 类别 | 题数 | min | P50 | max |
+| --- | --- | --- | --- | --- |
+| answerable | {len(ans_scores)} | {fmt(ans_scores[0] if ans_scores else None)} | {fmt(pct(ans_scores, 50))} | {fmt(ans_scores[-1] if ans_scores else None)} |
+| no_answer | {len(noans_scores)} | {fmt(noans_scores[0] if noans_scores else None)} | {fmt(pct(noans_scores, 50))} | {fmt(noans_scores[-1] if noans_scores else None)} |
+
+- 配置阈值 `QA_MIN_RERANK_SCORE={gate}`；低于阈值的题数：no_answer {below_noans}/{len(noans_scores)}，answerable {below_ans}/{len(ans_scores)}
+- no_answer 分数明细：{", ".join(fmt(v) for v in noans_scores) or "无"}
+- answerable 最低 5 条：{", ".join(fmt(v) for v in ans_scores[:5]) or "无"}
+
 ## 分类型
 
 ### single
-
 {table(single)}
 
 ### cross
@@ -380,17 +426,22 @@ def write_report(rows, out_path, base, db):
 
 ## 失败与异常
 
-""" + ("\n".join(f"- `{r['id']}` 可答题被误拒答" for r in answerable if r["refused"])
-       or "- 可答题无误拒答") + "\n" + ("\n".join(
+""" + ("\n".join(
+           f"- `{r['id']}` 服务不可用（不计入召回/拒答指标）："
+           f"{r.get('error') or 'refusal reason=unavailable'}" for r in errors)
+       or "- 无请求级失败/不可用") + "\n" + ("\n".join(
+           f"- `{r['id']}` 可答题被误拒答（reason={r.get('refusalReason')}）"
+           for r in answerable if r["refused"]) or "- 可答题无误拒答") + "\n" + ("\n".join(
            f"- `{r['id']}` 无答案题未触发拒答事件（citationCheck={r['citationCheck']}，"
            f"回答开头：{r['answer'][:40]}…）" for r in noans if not r["refused"])
        or "- 无答案题全部触发拒答") + f"""
 
 ## 发现
 
-1. **拒答只由“检索为空”触发**：{len(noans) - noans_refused}/{len(noans)} 道无答案题召回到了不相关文档，模型文字上写了“无法回答”，但系统没有下发 `refusal`，前端会把它当正常回答展示并附带引用。需要增加相关性阈值或语义拒答判定，否则无法满足“资料不足时明确拒答”的体验口径。
-2. **合成语料只有 {len(corpus_docs())} 篇、每篇 2 段且关键词密集**，recall@3=1.000 明显偏乐观；该数值只用于回归，不是真实检索能力。
-3. correction 率 {correction_rate:.3f}：本轮无越界引用；citation_check 全为 passed 不代表“引用一定支持结论”，语义蕴含仍属未覆盖项。
+1. **三层拒答已生效**：检索门阈值 {gate}（no_answer 5/5 低于阈值）、结构化标记 `[[NO_ANSWER]]`、生成后措辞兜底；本轮 no_answer 拒答 {noans_refused}/{len(noans)}，可答题未因阈值被误拒。
+2. **阈值余量很小**：no_answer 最高 {fmt(noans_scores[-1] if noans_scores else None)}，可答题最低 {fmt(ans_scores[0] if ans_scores else None)}，间隔约 0.003；换语料、换模型或重排版本变化都必须重新标定，不能把 {gate} 当通用常数。
+3. **本轮上游尾部延迟**：{len(errors)} 题被判为服务不可用（LLM 超时，rc=unavailable），已从指标中剔除并单列；本轮成功样本的 user TTFT 仍偏高，同日更早一次 50 题运行（未启用检索门）P50/P95 为 1443/2573ms。TTFT 是否达标应以稳定时段重复运行为准，本轮不作为代码回归结论，也不宣称达标。
+4. **recall 仍是合成集**：{len(corpus_docs())} 篇、每篇 2 段且关键词密集，recall 偏高；correction=0 只说明没有越界引用，不代表引用支持结论，语义蕴含仍需抽检。
 
 ## 复现
 

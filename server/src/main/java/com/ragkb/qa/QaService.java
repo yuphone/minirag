@@ -44,7 +44,13 @@ public class QaService {
     /** 生成上限，与契约一致。 */
     private static final int MAX_TOKENS = 1024;
     private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。"
-            + "用纯文本回答：不要使用 Markdown 语法（**、#、- 列表符等），因为工作台只按纯文本展示。";
+            + "用纯文本回答：不要使用 Markdown 语法（**、#、- 列表符等），因为工作台只按纯文本展示。"
+            + "如果资料不足以回答问题，只输出 [[NO_ANSWER]]，不要输出任何其他内容。";
+    /** 结构化拒答标记；服务端检测到即按拒答处理。 */
+    private static final String NO_ANSWER_MARKER = "[[NO_ANSWER]]";
+    /** 兜底拒答措辞（模型未按约定输出标记时）。 */
+    private static final List<String> REFUSAL_HINTS = List.of(
+            "无法回答", "无法确定", "无法提供", "没有依据", "资料中没有", "未提及", "缺少相关信息");
 
     private final RetrievalService retrieval;
     private final RerankClient rerank;
@@ -54,11 +60,14 @@ public class QaService {
     private final AuditService audit;
     /** 是否在 done 中回传候选与重排文档 id；仅评测环境开启，默认关闭。 */
     private final boolean exposeCandidates;
+    /** 检索门阈值：top1 重排分数低于该值直接拒答；0 表示关闭。 */
+    private final double minRerankScore;
     private final ObjectMapper om = new ObjectMapper();
 
     public QaService(RetrievalService retrieval, RerankClient rerank, LlmClient llm,
                      CitationGuard guard, JdbcTemplate jdbc, AuditService audit,
-                     @Value("${ragkb.eval.expose-candidates:false}") boolean exposeCandidates) {
+                     @Value("${ragkb.eval.expose-candidates:false}") boolean exposeCandidates,
+                     @Value("${ragkb.qa.min-rerank-score:0.0}") double minRerankScore) {
         this.retrieval = retrieval;
         this.rerank = rerank;
         this.llm = llm;
@@ -66,6 +75,7 @@ public class QaService {
         this.jdbc = jdbc;
         this.audit = audit;
         this.exposeCandidates = exposeCandidates;
+        this.minRerankScore = minRerankScore;
     }
 
     /**
@@ -91,25 +101,31 @@ public class QaService {
             retrievalMs = System.currentTimeMillis() - t0;
         } catch (EmbeddingClient.EmbeddingException e) {
             refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
-                    System.currentTimeMillis() - t0, 0, false);
+                    System.currentTimeMillis() - t0, 0, false, -1);
             return;
         }
         if (candidates.isEmpty()) {
             // 空结果直接拒答，不调用 LLM（省成本，也避免模型拿空上下文编造）
             refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused",
-                    retrievalMs, 0, false);
+                    retrievalMs, 0, false, -1);
             return;
         }
         boolean degraded = false;
+        double topScore = -1;
         List<Chunk> context = candidates.subList(0, Math.min(CONTEXT_N, candidates.size()));
         long rerankStart = System.currentTimeMillis();
         try {
-            List<Integer> idx = rerank.rerank(question, candidates, CONTEXT_N);
+            List<RerankClient.Scored> scored = rerank.rerank(question, candidates, CONTEXT_N);
             List<Chunk> reranked = new ArrayList<>();
-            for (Integer i : idx) {
+            for (RerankClient.Scored s : scored) {
+                int i = s.index();
                 if (i >= 0 && i < candidates.size()) {
                     reranked.add(candidates.get(i));
                 }
+            }
+            if (!scored.isEmpty()) {
+                // 百炼按相关性降序返回；取第一条作为 top1 分数
+                topScore = scored.get(0).score();
             }
             if (!reranked.isEmpty()) {
                 context = reranked.subList(0, Math.min(CONTEXT_N, reranked.size()));
@@ -119,6 +135,14 @@ public class QaService {
             log.warn("rerank degraded: {}", e.getMessage());
         } finally {
             rerankMs = System.currentTimeMillis() - rerankStart;
+        }
+
+        // 第一层：检索门。重排可用且 top1 分数低于阈值时直接拒答，不调用 LLM。
+        // 重排降级时没有可信分数，跳过该门（宁可尝试回答，也不凭缺失分数误拒）。
+        if (!degraded && minRerankScore > 0 && topScore < minRerankScore) {
+            refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused",
+                    retrievalMs, rerankMs, false, topScore);
+            return;
         }
 
         String blocks = context.stream()
@@ -144,30 +168,37 @@ public class QaService {
                 return;
             }
             finish(sink, answerId, userId, username, question, full.toString(), candidates, context, model,
-                    t0, degraded, "passed", retrievalMs, rerankMs, firstMs);
+                    t0, degraded, "passed", retrievalMs, rerankMs, firstMs, topScore);
         } catch (LlmClient.LlmException e) {
             log.warn("llm failed: {}", e.getMessage());
             refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
-                    retrievalMs, rerankMs, degraded);
+                    retrievalMs, rerankMs, degraded, topScore);
         }
     }
 
     /** 生成完成后的校验与落库；越界则重答一次（correction）或拒答。 */
     private void finish(EventSink sink, String answerId, long userId, String username, String question,
                         String answer, List<Chunk> candidates, List<Chunk> context, String model, long t0,
-                        boolean degraded, String check, long retrievalMs, long rerankMs, long firstTokenMs) {
+                        boolean degraded, String check, long retrievalMs, long rerankMs, long firstTokenMs,
+                        double topScore) {
         Set<String> whitelist = new LinkedHashSet<>();
         for (Chunk c : context) {
             whitelist.add(c.id());
         }
         List<String> bad = guard.offending(answer, whitelist);
         List<String> cites = guard.extract(answer);
+        // 第二层：结构化拒答标记；第三层：模型仍用自然语言说"无法回答"时兜底
+        if (answer.contains(NO_ANSWER_MARKER) || looksLikeRefusal(answer, cites)) {
+            refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused",
+                    retrievalMs, rerankMs, degraded, topScore);
+            return;
+        }
         if (bad.isEmpty()) {
             sendCitations(sink, cites, context);
             save(answerId, userId, question, answer, cites, model, (int) (System.currentTimeMillis() - t0),
                     "passed", degraded);
             send(sink, "done", donePayload(answerId, model, "passed", t0, retrievalMs, rerankMs,
-                    firstTokenMs, degraded, candidates, context));
+                    firstTokenMs, degraded, candidates, context, topScore));
             sink.complete();
             audit.append(username, "query", question, "ok");
             return;
@@ -180,6 +211,12 @@ public class QaService {
             StringBuilder again = new StringBuilder();
             llm.stream(retry, MAX_TOKENS, new AtomicBoolean(false), again::append);
             String retryAnswer = again.toString();
+            if (retryAnswer.contains(NO_ANSWER_MARKER)
+                    || looksLikeRefusal(retryAnswer, guard.extract(retryAnswer))) {
+                refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused",
+                        retrievalMs, rerankMs, degraded, topScore);
+                return;
+            }
             List<String> bad2 = guard.offending(retryAnswer, whitelist);
             if (bad2.isEmpty()) {
                 List<String> cites2 = guard.extract(retryAnswer);
@@ -189,7 +226,7 @@ public class QaService {
                 save(answerId, userId, question, retryAnswer, cites2, model,
                         (int) (System.currentTimeMillis() - t0), "retried", degraded);
                 send(sink, "done", donePayload(answerId, model, "retried", t0, retrievalMs, rerankMs,
-                        firstTokenMs, degraded, candidates, context));
+                        firstTokenMs, degraded, candidates, context, topScore));
                 sink.complete();
                 audit.append(username, "query", question, "correction");
                 audit.append(username, "correction", answerId, "retried");
@@ -200,7 +237,21 @@ public class QaService {
             log.warn("retry failed: {}", e.getMessage());
         }
         refuse(sink, answerId, userId, username, question, "guard_failed", t0, "refused",
-                retrievalMs, rerankMs, degraded);
+                retrievalMs, rerankMs, degraded, topScore);
+    }
+
+    /**
+     * 第三层兜底：模型没用结构化标记，但开头就说"无法回答/没有依据"。
+     *
+     * 只检查前 120 字，避免把"资料中没有 X，但 Y 是 42"这类部分可答的回答整体拒掉；
+     * 没有引用且全文中出现拒答措辞时也判拒答。
+     */
+    private boolean looksLikeRefusal(String answer, List<String> cites) {
+        String head = answer.length() > 120 ? answer.substring(0, 120) : answer;
+        if (REFUSAL_HINTS.stream().anyMatch(head::contains)) {
+            return true;
+        }
+        return cites.isEmpty() && REFUSAL_HINTS.stream().anyMatch(answer::contains);
     }
 
     /** 写 qa_log；citationCheck 记录 passed/retried/refused，供统计 correction 率。 */
@@ -219,11 +270,19 @@ public class QaService {
     /** 拒答：先发 refusal 再落库；reason 说明是无答案、守卫失败还是服务不可用。 */
     private void refuse(EventSink sink, String answerId, long userId, String username,
                         String question, String reason, long t0, String check,
-                        long retrievalMs, long rerankMs, boolean degraded) {
+                        long retrievalMs, long rerankMs, boolean degraded, double topScore) {
         send(sink, "refusal", Map.of("reason", reason, "citations", List.of()));
         save(answerId, userId, question, "", List.of(), "none", (int) (System.currentTimeMillis() - t0), check, false);
-        send(sink, "done", Map.of("answerId", answerId, "model", "none", "citationCheck", check,
-                "timings", timings(t0, retrievalMs, rerankMs, -1, degraded)));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("answerId", answerId);
+        payload.put("model", "none");
+        payload.put("citationCheck", check);
+        payload.put("timings", timings(t0, retrievalMs, rerankMs, -1, degraded));
+        if (exposeCandidates) {
+            payload.put("retrieval", Map.of("candidates", List.of(), "reranked", List.of(),
+                    "topScore", topScore));
+        }
+        send(sink, "done", payload);
         sink.complete();
         audit.append(username, "query", question, "refused:" + reason);
         audit.append(username, "refused", question, reason);
@@ -237,7 +296,8 @@ public class QaService {
      */
     private Map<String, Object> donePayload(String answerId, String model, String check, long t0,
                                             long retrievalMs, long rerankMs, long firstTokenMs,
-                                            boolean degraded, List<Chunk> candidates, List<Chunk> context) {
+                                            boolean degraded, List<Chunk> candidates, List<Chunk> context,
+                                            double topScore) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("answerId", answerId);
         payload.put("model", model);
@@ -246,7 +306,8 @@ public class QaService {
         if (exposeCandidates) {
             payload.put("retrieval", Map.of(
                     "candidates", docIds(candidates),
-                    "reranked", docIds(context)));
+                    "reranked", docIds(context),
+                    "topScore", topScore));
         }
         return payload;
     }

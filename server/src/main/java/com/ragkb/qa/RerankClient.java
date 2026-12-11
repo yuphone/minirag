@@ -11,9 +11,17 @@ public interface RerankClient {
      * @param question 原问题
      * @param chunks   已做权限过滤的候选
      * @param topN     取前 N
-     * @return 按相关性降序的下标；失败抛异常
+     * @return 按相关性降序的 (下标, 分数)；失败抛异常
      */
-    List<Integer> rerank(String question, List<Chunk> chunks, int topN) throws RerankException;
+    List<Scored> rerank(String question, List<Chunk> chunks, int topN) throws RerankException;
+
+    /**
+     * 一条重排结果。
+     *
+     * @param index 候选下标
+     * @param score 相关性分数（百炼为 0–1，越大越相关）
+     */
+    record Scored(int index, double score) {}
 
     /** 重排失败。 */
     class RerankException extends Exception {

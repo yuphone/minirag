@@ -86,11 +86,11 @@ class QaPipelineTest {
                 if (RERANK_FAILS.get()) {
                     throw new RerankClient.RerankException("fake rerank down", null);
                 }
-                List<Integer> idx = new ArrayList<>();
+                java.util.List<RerankClient.Scored> out = new ArrayList<>();
                 for (int i = 0; i < Math.min(n, chunks.size()); i++) {
-                    idx.add(i);
+                    out.add(new RerankClient.Scored(i, 0.9 - i * 0.1));
                 }
-                return idx;
+                return out;
             };
         }
 
@@ -275,6 +275,31 @@ class QaPipelineTest {
         qa.stream("没有资料的 A 问题", uid("customer"), "customer", "customer", sink, new AtomicBoolean(false));
         assertThat(sink.first("refusal")).contains("no_answer");
         assertThat(LLM_CALLS.get()).isZero();
+    }
+
+    /** 两层拒答：结构化标记 [[NO_ANSWER]] 必须转成 refusal，且不发引用。 */
+    @Test
+    void markerTriggersRefusalWithoutCitations() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("[[NO_ANSWER]]");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.names).contains("refusal");
+        assertThat(sink.names).doesNotContain("citations");
+        assertThat(sink.first("done")).contains("refused");
+        assertThat(jdbc.queryForObject("SELECT citation_check FROM ragkb.qa_log", String.class)).isEqualTo("refused");
+    }
+
+    /** 兜底拒答：模型没给标记但开头说"无法回答"，同样不得挂引用。 */
+    @Test
+    void naturalRefusalPhraseTriggersRefusal() {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        SCRIPT.add("根据现有资料，无法回答这个问题。");
+        RecordingSink sink = new RecordingSink();
+        qa.stream("A 问题", uid("internal_user"), "internal_user", "internal", sink, new AtomicBoolean(false));
+        assertThat(sink.names).contains("refusal");
+        assertThat(sink.names).doesNotContain("citations");
+        assertThat(sink.first("done")).contains("refused");
     }
 
     /** 用例 6：同一账号对同一回答反馈两次，第二次 409，库里只有一条。 */

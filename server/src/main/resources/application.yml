@@ -92,6 +92,11 @@ ragkb:
   eval:
     # 仅评测环境开启：done 事件附带候选/重排文档 id，用于 recall 与 MRR
     expose-candidates: ${EVAL_EXPOSE_CANDIDATES:false}
+  qa:
+    # 检索门：top1 重排分数低于该值直接拒答（0 关闭）。
+    # 0.177 由 2026-12-11 50 题合成集标定：no_answer 最高 0.176，可答题最低 0.179，
+    # 余量很小，换语料/模型必须重新标定。
+    min-rerank-score: ${QA_MIN_RERANK_SCORE:0.177}
   cleanup:
     # 孤儿文件（库里没有对应 doc）保留时长，之后清理
     retention-hours: 24

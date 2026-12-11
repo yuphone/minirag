@@ -39,7 +39,7 @@ public class DashScopeRerankClient implements RerankClient {
     }
 
     @Override
-    public List<Integer> rerank(String question, List<Chunk> chunks, int topN) throws RerankException {
+    public List<Scored> rerank(String question, List<Chunk> chunks, int topN) throws RerankException {
         if (origin.isBlank() || key.isBlank()) {
             throw new RerankException("重排配置缺失", null);
         }
@@ -59,14 +59,15 @@ public class DashScopeRerankClient implements RerankClient {
                 throw new RerankException("HTTP " + res.getStatusCode(), null);
             }
             JsonNode results = om.readTree(res.getBody()).path("output").path("results");
-            List<Integer> idx = new ArrayList<>();
+            List<Scored> scored = new ArrayList<>();
             for (JsonNode r : results) {
-                idx.add(r.get("index").asInt());
+                // relevance_score 缺失时按 0 处理，宁可拒答也不假装相关
+                scored.add(new Scored(r.path("index").asInt(), r.path("relevance_score").asDouble(0.0)));
             }
-            if (idx.isEmpty()) {
+            if (scored.isEmpty()) {
                 throw new RerankException("重排返回空", null);
             }
-            return idx;
+            return scored;
         } catch (RerankException e) {
             throw e;
         } catch (Exception e) {

@@ -3,4 +3,4 @@
 !.env.example
 target/
 data/
-eval/.admin-cred
+eval/.admin-cred__pycache__/
