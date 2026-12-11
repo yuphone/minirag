@@ -83,7 +83,7 @@ public class SessionService {
             return null;
         }
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT s.csrf, s.created_at, s.last_seen, u.id, u.username, u.role, u.disabled_at
+                SELECT s.csrf, s.created_at, s.last_seen, u.id, u.username, u.role, u.disabled_at, u.must_change_pw
                 FROM ragkb.sess s JOIN ragkb.app_user u ON u.id = s.user_id
                 WHERE s.token_hash = ?""", sha256(token));
         if (rows.isEmpty()) {
@@ -104,7 +104,8 @@ public class SessionService {
         }
         jdbc.update("UPDATE ragkb.sess SET last_seen = now() WHERE token_hash = ?", sha256(token));
         return new Current((Long) r.get("id"), (String) r.get("username"),
-                (String) r.get("role"), (String) r.get("csrf"));
+                (String) r.get("role"), (String) r.get("csrf"),
+                Boolean.TRUE.equals(r.get("must_change_pw")));
     }
 
     /** 删除会话（登出或超时）；不存在也视为成功，保持幂等。 */
@@ -155,5 +156,6 @@ public class SessionService {
     public record Created(String token, String csrf) {}
 
     /** 当前会话对应的用户信息。 */
-    public record Current(long userId, String username, String role, String csrf) {}
+    public record Current(long userId, String username, String role, String csrf,
+                          boolean mustChangePassword) {}
 }

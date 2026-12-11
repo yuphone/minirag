@@ -36,17 +36,46 @@
       const err = document.getElementById('login-error');
       err.hidden = true;
       try {
-        await api('/api/v1/auth/login', {
+        const r = await api('/api/v1/auth/login', {
           method: 'POST',
           body: JSON.stringify({
             username: document.getElementById('username').value,
             password: document.getElementById('password').value
           })
         });
-        location.assign('/console');
+        // 首次登录（初始管理员）先强制改密
+        location.assign(r.mustChangePassword ? '/password' : '/console');
       } catch (_) {
         err.textContent = '账号或口令错误';
         err.hidden = false;
+      }
+    });
+  }
+
+  /** 改密页：成功后服务端已轮换会话，直接进工作台。 */
+  function initPassword() {
+    const form = document.getElementById('password-form');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('password-msg');
+      const current = document.getElementById('current-password').value;
+      const next = document.getElementById('new-password').value;
+      const confirm = document.getElementById('confirm-password').value;
+      if (next !== confirm) {
+        msg.textContent = '两次输入的新口令不一致';
+        return;
+      }
+      try {
+        await api('/api/v1/auth/password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: current, newPassword: next })
+        });
+        location.assign('/console');
+      } catch (err) {
+        msg.textContent = err.message === 'HTTP 401' ? '当前口令不正确'
+          : err.message === 'HTTP 400' ? '新口令至少 10 位且不能与当前口令相同'
+            : '修改失败，请稍后重试';
       }
     });
   }
@@ -252,6 +281,7 @@
   }
 
   initLogin();
+  initPassword();
   if (document.getElementById('doc-list')) {
     initUpload();
     initAsk();

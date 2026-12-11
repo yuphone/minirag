@@ -67,14 +67,20 @@ ragkb:
     cleanup-enabled: ${SESSION_CLEANUP_ENABLED:true}
     cleanup-ms: 600000
   audit:
-    # 审计保留期与清理时间；应用账号只能 INSERT/SELECT，删除走 SECURITY DEFINER 函数
-    retention-days: ${AUDIT_RETENTION_DAYS:180}
+    # 需求 3.4：操作审计与反馈留痕保留 ≥ 12 个月；小于 365 会被代码抬回 365 并告警
+    retention-days: ${AUDIT_RETENTION_DAYS:365}
     purge-enabled: ${AUDIT_PURGE_ENABLED:true}
     purge-cron: "0 30 3 * * *"
   smoke-guard:
-    # 生产启动自检：命中冒烟账号即拒绝启动；测试 profile 关闭
+    # 生产启动自检：命中冒烟账号或已知默认口令即拒绝启动；测试 profile 关闭
     enabled: ${SMOKE_GUARD_ENABLED:true}
     usernames: admin_smoke,internal_smoke,customer_smoke
+  bootstrap:
+    # 库中没有任何 admin 时创建首个管理员，首次登录强制改密；
+    # 不提供口令则生成随机口令并在启动日志打印一次
+    enabled: ${RAGKB_BOOTSTRAP_ENABLED:true}
+    username: ${RAGKB_INITIAL_ADMIN_USERNAME:ops_admin}
+    password: ${RAGKB_INITIAL_ADMIN_PASSWORD:}
   worker:
     scheduled: true
     delay-ms: 2000

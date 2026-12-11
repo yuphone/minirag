@@ -28,6 +28,13 @@ public class SmokeAccountGuard implements ApplicationRunner {
     private final boolean enabled;
     /** 需要拦截的用户名清单（逗号分隔）。 */
     private final List<String> usernames;
+    /** 已知默认/演示口令；命中即拒绝启动（BCrypt 只能逐个比对）。 */
+    private static final List<String> KNOWN_DEFAULT_PASSWORDS = List.of(
+            "OpsAdmin#2026", "Smoke2026!ragkb", "Passw0rd!", "admin123",
+            "changeme", "password", "12345678", "qwerty123");
+
+    private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder =
+            new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
 
     public SmokeAccountGuard(JdbcTemplate jdbc,
                              @Value("${ragkb.smoke-guard.enabled:true}") boolean enabled,
@@ -41,16 +48,31 @@ public class SmokeAccountGuard implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!enabled || usernames.isEmpty()) {
+        if (!enabled) {
             return;
         }
-        String placeholders = String.join(",", usernames.stream().map(u -> "?").toList());
-        Integer found = jdbc.queryForObject(
-                "SELECT count(*) FROM ragkb.app_user WHERE username IN (" + placeholders + ")",
-                Integer.class, usernames.toArray());
-        if (found != null && found > 0) {
-            throw new IllegalStateException("检测到冒烟账号 " + usernames
-                    + "：生产环境禁止启动，请先删除或改用测试 profile");
+        if (!usernames.isEmpty()) {
+            String placeholders = String.join(",", usernames.stream().map(u -> "?").toList());
+            Integer found = jdbc.queryForObject(
+                    "SELECT count(*) FROM ragkb.app_user WHERE username IN (" + placeholders + ")",
+                    Integer.class, usernames.toArray());
+            if (found != null && found > 0) {
+                throw new IllegalStateException("检测到冒烟账号 " + usernames
+                        + "：生产环境禁止启动，请先删除或改用测试 profile");
+            }
+        }
+        List<String> weak = jdbc.query("SELECT username, pw_hash FROM ragkb.app_user", (rs, i) -> {
+            String hash = rs.getString("pw_hash");
+            for (String candidate : KNOWN_DEFAULT_PASSWORDS) {
+                if (encoder.matches(candidate, hash)) {
+                    return rs.getString("username");
+                }
+            }
+            return null;
+        }).stream().filter(java.util.Objects::nonNull).toList();
+        if (!weak.isEmpty()) {
+            throw new IllegalStateException("检测到使用已知默认口令的账号 " + weak
+                    + "：请改密后再启动（首次管理员请用 RAGKB_INITIAL_ADMIN_PASSWORD 或随机口令）");
         }
         log.info("smoke account guard passed");
     }

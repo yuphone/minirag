@@ -26,16 +26,26 @@ public class PageController {
         this.sessions = sessions;
     }
 
-    /** 登录页：已登录用户直接进工作台。 */
+    /** 登录页：已登录用户直接进工作台；首次登录先去改密。 */
     @GetMapping("/login")
     public String login(HttpServletRequest req) {
-        return current(req) == null ? "login" : "redirect:/console";
+        SessionService.Current cur = current(req);
+        if (cur == null) {
+            return "login";
+        }
+        return cur.mustChangePassword() ? "redirect:/password" : "redirect:/console";
     }
 
     /** 根路径：统一跳工作台（未登录会被工作台再跳到登录页）。 */
     @GetMapping("/")
     public String index() {
         return "redirect:/console";
+    }
+
+    /** 改密页：必须已登录；未登录回登录页。 */
+    @GetMapping("/password")
+    public String password(HttpServletRequest req) {
+        return current(req) == null ? "redirect:/login" : "password";
     }
 
     /**
@@ -46,6 +56,9 @@ public class PageController {
         SessionService.Current cur = current(req);
         if (cur == null) {
             return "redirect:/login";
+        }
+        if (cur.mustChangePassword()) {
+            return "redirect:/password";
         }
         model.addAttribute("username", cur.username());
         model.addAttribute("role", cur.role());

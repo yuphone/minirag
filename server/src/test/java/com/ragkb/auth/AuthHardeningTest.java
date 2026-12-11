@@ -57,6 +57,22 @@ class AuthHardeningTest {
                 username, enc.encode("Passw0rd!"), role);
     }
 
+    /** 插入一个"首次登录必须改密"的账号。 */
+    private void insertUserMustChange(String username, String role, String password) {
+        jdbc.update("INSERT INTO ragkb.app_user(username,pw_hash,role,must_change_pw) VALUES (?,?,?,TRUE)",
+                username, enc.encode(password), role);
+    }
+
+    /** 从响应里解析 SID / XSRF。 */
+    private Cookie[] cookiesOf(MvcResult res) {
+        String sid = null, xsrf = null;
+        for (String h : res.getResponse().getHeaders("Set-Cookie")) {
+            if (h.startsWith("SID=")) sid = h.substring(4, h.indexOf(';'));
+            if (h.startsWith("XSRF-TOKEN=")) xsrf = h.substring(11, h.indexOf(';'));
+        }
+        return new Cookie[]{new Cookie("SID", sid), new Cookie("XSRF-TOKEN", xsrf)};
+    }
+
     /** 登录并返回 (SID, XSRF)；失败返回 null。 */
     private Cookie[] login(String username, String password) throws Exception {
         return login(username, password, new Cookie[0]);
@@ -152,8 +168,8 @@ class AuthHardeningTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.audit_log", Integer.class)).isEqualTo(before);
 
         jdbc.update("INSERT INTO ragkb.audit_log(actor,action,target,result,ts) "
-                + "VALUES ('tester','old','-','ok', now() - interval '200 days')");
-        Long removed = jdbc.queryForObject("SELECT ragkb.audit_purge(180)", Long.class);
+                + "VALUES ('tester','old','-','ok', now() - interval '400 days')");
+        Long removed = jdbc.queryForObject("SELECT ragkb.audit_purge(365)", Long.class);
         assertThat(removed).isEqualTo(1L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM ragkb.audit_log", Integer.class)).isEqualTo(before);
     }
@@ -205,6 +221,14 @@ class AuthHardeningTest {
                 Integer.class)).isEqualTo(1);
     }
 
+    /** 审计保留期不得低于需求 3.4 的 12 个月：配置 180 天会被抬回 365。 */
+    @Test
+    void auditRetentionNeverBelowOneYear() {
+        AuditRetentionJob job = new AuditRetentionJob(jdbc, 180, false);
+        assertThat(job.effectiveRetentionDays()).isEqualTo(365);
+        assertThat(new AuditRetentionJob(jdbc, 730, false).effectiveRetentionDays()).isEqualTo(730);
+    }
+
     /** 非管理员访问账号管理接口：403 + 审计拒绝。 */
     @Test
     void nonAdminCannotManageUsers() throws Exception {
@@ -217,5 +241,65 @@ class AuthHardeningTest {
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM ragkb.audit_log WHERE action='user.create' AND result='denied-role'",
                 Integer.class)).isEqualTo(1);
+    }
+
+    /** 首次登录必须改密：其他接口 403，改密后旧会话失效、新会话可用。 */
+    @Test
+    void mustChangePasswordBlocksOtherApisUntilChanged() throws Exception {
+        insertUserMustChange("first_admin", "admin", "InitialPass#1");
+        Cookie[] c = login("first_admin", "InitialPass#1");
+        assertThat(c).isNotNull();
+
+        mvc.perform(get("/api/v1/documents").cookie(c))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("password_change_required"));
+
+        mvc.perform(post("/api/v1/auth/password").cookie(c)
+                        .header("X-XSRF-TOKEN", c[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong\",\"newPassword\":\"BrandNew#2026\"}"))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult res = mvc.perform(post("/api/v1/auth/password").cookie(c)
+                        .header("X-XSRF-TOKEN", c[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"InitialPass#1\",\"newPassword\":\"BrandNew#2026\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie[] rotated = cookiesOf(res);
+
+        mvc.perform(get("/api/v1/documents").cookie(c)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/documents").cookie(rotated)).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject(
+                "SELECT must_change_pw FROM ragkb.app_user WHERE username='first_admin'", Boolean.class)).isFalse();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM ragkb.audit_log WHERE action='password.change' AND result='ok'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    /** 启动自检拒绝已知默认口令。 */
+    @Test
+    void startupGuardRejectsKnownDefaultPassword() {
+        insertUser("legacy_ops", "admin");
+        SmokeAccountGuard guard = new SmokeAccountGuard(jdbc, true, "");
+        assertThatThrownBy(() -> guard.run(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("默认口令");
+    }
+
+    /** 首个管理员引导：创建带强制改密标记的账号，已有 admin 时不重复创建。 */
+    @Test
+    void bootstrapCreatesInitialAdminOnlyOnce() throws Exception {
+        jdbc.update("DELETE FROM ragkb.app_user WHERE role = 'admin'");
+        InitialAdminBootstrap boot = new InitialAdminBootstrap(jdbc, true, "boot_admin", "");
+
+        String password = boot.createInitialAdmin();
+        assertThat(password).isNotNull().hasSizeGreaterThanOrEqualTo(24);
+        assertThat(jdbc.queryForObject(
+                "SELECT must_change_pw FROM ragkb.app_user WHERE username='boot_admin'", Boolean.class)).isTrue();
+        assertThat(boot.createInitialAdmin()).isNull();
+
+        Cookie[] c = login("boot_admin", password);
+        assertThat(c).isNotNull();
     }
 }

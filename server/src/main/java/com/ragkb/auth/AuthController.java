@@ -81,7 +81,8 @@ public class AuthController {
                 + (secureCookie ? "; Secure" : ""));
         res.addHeader("Set-Cookie", "XSRF-TOKEN=" + created.csrf() + "; Path=/; SameSite=Lax"
                 + (secureCookie ? "; Secure" : ""));
-        return ResponseEntity.ok(Map.of("token", created.token(), "role", user.role()));
+        return ResponseEntity.ok(Map.of("token", created.token(), "role", user.role(),
+                "mustChangePassword", user.mustChangePassword()));
     }
 
     /**

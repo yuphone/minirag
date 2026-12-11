@@ -37,6 +37,9 @@ ragkb:
   # 测试库本来就没有冒烟账号；显式关闭以免误伤
   smoke-guard:
     enabled: false
+  bootstrap:
+    # 测试自行播种账号，不跑首个管理员引导
+    enabled: false
   session:
     # 关闭定时清理，避免与"超时失效"用例竞争
     cleanup-enabled: false

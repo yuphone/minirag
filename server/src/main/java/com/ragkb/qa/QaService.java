@@ -75,21 +75,29 @@ public class QaService {
     public void stream(String question, long userId, String username, String role, EventSink sink,
                        AtomicBoolean cancelled) {
         long t0 = System.currentTimeMillis();
+        long retrievalMs = 0;
+        long rerankMs = 0;
+        // 首个 token 的时间戳必须由回调写入；此前只声明未赋值，导致 TTFT 实际等于整段生成耗时
+        java.util.concurrent.atomic.AtomicLong firstTokenAt = new java.util.concurrent.atomic.AtomicLong(-1);
         String answerId = UUID.randomUUID().toString();
         List<Chunk> candidates;
         try {
             candidates = retrieval.retrieve(question, userId, role, TOP_K);
+            retrievalMs = System.currentTimeMillis() - t0;
         } catch (EmbeddingClient.EmbeddingException e) {
-            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused");
+            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
+                    System.currentTimeMillis() - t0, 0, false);
             return;
         }
         if (candidates.isEmpty()) {
             // 空结果直接拒答，不调用 LLM（省成本，也避免模型拿空上下文编造）
-            refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused");
+            refuse(sink, answerId, userId, username, question, "no_answer", t0, "refused",
+                    retrievalMs, 0, false);
             return;
         }
         boolean degraded = false;
         List<Chunk> context = candidates.subList(0, Math.min(CONTEXT_N, candidates.size()));
+        long rerankStart = System.currentTimeMillis();
         try {
             List<Integer> idx = rerank.rerank(question, candidates, CONTEXT_N);
             List<Chunk> reranked = new ArrayList<>();
@@ -104,6 +112,8 @@ public class QaService {
         } catch (RerankClient.RerankException e) {
             degraded = true;                       // 降级为"已过滤的向量序"，绝不无过滤
             log.warn("rerank degraded: {}", e.getMessage());
+        } finally {
+            rerankMs = System.currentTimeMillis() - rerankStart;
         }
 
         String blocks = context.stream()
@@ -114,33 +124,31 @@ public class QaService {
                 Map.of("role", "user", "content", "资料：\n" + blocks + "\n\n问题：" + question));
 
         StringBuilder full = new StringBuilder();
-        long firstTokenAt = -1;
         try {
             String model = llm.stream(messages, MAX_TOKENS, cancelled, token -> {
-                if (firstTokenAt == -1) {
-                    // 首个 token 立即下发，不等全文
-                }
+                firstTokenAt.compareAndSet(-1, System.currentTimeMillis());
                 full.append(token);
                 send(sink, "token", Map.of("text", token));
             });
-            long ttft = firstTokenAt < 0 ? (System.currentTimeMillis() - t0) : firstTokenAt;
+            long firstMs = firstTokenAt.get() < 0 ? -1 : firstTokenAt.get() - t0;
             if (cancelled.get()) {
                 audit.append(username, "query", question, "cancelled");
                 sink.complete();
                 return;
             }
             finish(sink, answerId, userId, username, question, full.toString(), context, model,
-                    t0, degraded, "passed");
+                    t0, degraded, "passed", retrievalMs, rerankMs, firstMs);
         } catch (LlmClient.LlmException e) {
             log.warn("llm failed: {}", e.getMessage());
-            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused");
+            refuse(sink, answerId, userId, username, question, "unavailable", t0, "refused",
+                    retrievalMs, rerankMs, degraded);
         }
     }
 
     /** 生成完成后的校验与落库；越界则重答一次（correction）或拒答。 */
     private void finish(EventSink sink, String answerId, long userId, String username, String question,
                         String answer, List<Chunk> context, String model, long t0, boolean degraded,
-                        String check) {
+                        String check, long retrievalMs, long rerankMs, long firstTokenMs) {
         Set<String> whitelist = new LinkedHashSet<>();
         for (Chunk c : context) {
             whitelist.add(c.id());
@@ -151,7 +159,8 @@ public class QaService {
             sendCitations(sink, cites, context);
             save(answerId, userId, question, answer, cites, model, (int) (System.currentTimeMillis() - t0),
                     "passed", degraded);
-            send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "passed"));
+            send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "passed",
+                    "timings", timings(t0, retrievalMs, rerankMs, firstTokenMs, degraded)));
             sink.complete();
             audit.append(username, "query", question, "ok");
             return;
@@ -172,7 +181,8 @@ public class QaService {
                 sendCitations(sink, cites2, context);
                 save(answerId, userId, question, retryAnswer, cites2, model,
                         (int) (System.currentTimeMillis() - t0), "retried", degraded);
-                send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "retried"));
+                send(sink, "done", Map.of("answerId", answerId, "model", model, "citationCheck", "retried",
+                        "timings", timings(t0, retrievalMs, rerankMs, firstTokenMs, degraded)));
                 sink.complete();
                 audit.append(username, "query", question, "correction");
                 audit.append(username, "correction", answerId, "retried");
@@ -182,7 +192,8 @@ public class QaService {
         } catch (Exception e) {
             log.warn("retry failed: {}", e.getMessage());
         }
-        refuse(sink, answerId, userId, username, question, "guard_failed", t0, "refused");
+        refuse(sink, answerId, userId, username, question, "guard_failed", t0, "refused",
+                retrievalMs, rerankMs, degraded);
     }
 
     /** 写 qa_log；citationCheck 记录 passed/retried/refused，供统计 correction 率。 */
@@ -200,13 +211,27 @@ public class QaService {
 
     /** 拒答：先发 refusal 再落库；reason 说明是无答案、守卫失败还是服务不可用。 */
     private void refuse(EventSink sink, String answerId, long userId, String username,
-                        String question, String reason, long t0, String check) {
+                        String question, String reason, long t0, String check,
+                        long retrievalMs, long rerankMs, boolean degraded) {
         send(sink, "refusal", Map.of("reason", reason, "citations", List.of()));
         save(answerId, userId, question, "", List.of(), "none", (int) (System.currentTimeMillis() - t0), check, false);
-        send(sink, "done", Map.of("answerId", answerId, "model", "none", "citationCheck", check));
+        send(sink, "done", Map.of("answerId", answerId, "model", "none", "citationCheck", check,
+                "timings", timings(t0, retrievalMs, rerankMs, -1, degraded)));
         sink.complete();
         audit.append(username, "query", question, "refused:" + reason);
         audit.append(username, "refused", question, reason);
+    }
+
+    /**
+     * 三段耗时（毫秒）：检索、重排、LLM 首字；totalMs 为整段耗时。
+     *
+     * firstTokenMs = -1 表示没有生成（拒答）；degraded=true 表示重排降级。
+     */
+    private Map<String, Object> timings(long t0, long retrievalMs, long rerankMs,
+                                        long firstTokenMs, boolean degraded) {
+        return Map.of("retrievalMs", retrievalMs, "rerankMs", rerankMs,
+                "firstTokenMs", firstTokenMs, "totalMs", System.currentTimeMillis() - t0,
+                "degraded", degraded);
     }
 
     /** 下发 citations（只含实际被引用的块）。 */

@@ -40,6 +40,13 @@ public class SessionInterceptor implements HandlerInterceptor {
             write(res, 401, "unauthorized", "未登录或会话已失效");
             return false;
         }
+        // 首次登录必须改密：只放行改密与登出，其余接口一律 403
+        if (cur.mustChangePassword()
+                && !path.equals("/api/v1/auth/password")
+                && !path.equals("/api/v1/auth/logout")) {
+            write(res, 403, "password_change_required", "请先修改初始口令");
+            return false;
+        }
         String method = req.getMethod();
         boolean mutating = method.equals("POST") || method.equals("PUT")
                 || method.equals("PATCH") || method.equals("DELETE");

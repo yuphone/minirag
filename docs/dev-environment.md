@@ -166,16 +166,17 @@ DROP TABLE chunks;
 
 ## 8. 首个管理员与演示账号
 
-仓库不 seed 任何账号（口令进仓库等于后门）。首次部署用一次性 SQL 创建管理员：
+仓库与文档都不放任何默认口令。库中没有任何 `admin` 时，应用启动会创建首个管理员：
 
-```bash
-HASH=$(htpasswd -bnBC 10 "" '强口令' | tr -d ':\n')
-psql "$DB_URL" -c "INSERT INTO ragkb.app_user(username,pw_hash,role) VALUES ('ops_admin','$HASH','admin');"
-```
+- 提供 `RAGKB_INITIAL_ADMIN_PASSWORD`：用它创建（至少 10 位），不再打印口令；
+- 未提供：生成 24 字节随机口令，并在启动日志里打印一次，仅此一次；
+- 两种情况都带 `must_change_pw=true`，首次登录只能改密或登出，改密后旧会话全部失效。
 
-- 之后的开通/停用/删除/解锁都走 `POST /api/v1/admin/users` 等接口；
-- 本机冒烟如需 `admin_smoke` 等账号，用完即删；应用启动时会检查，命中即拒绝启动；
+用户名可用 `RAGKB_INITIAL_ADMIN_USERNAME` 覆盖（默认 `ops_admin`）。之后的开通/停用/删除/解锁都走 `POST /api/v1/admin/users` 等接口。
+
+- 启动自检会拒绝 `admin_smoke/internal_smoke/customer_smoke` 以及使用已知默认口令的账号；
   `SMOKE_GUARD_ENABLED=false` 只应在测试环境使用；
+- 本机冒烟账号用完即删；
 - 生产应使用非超级用户的应用角色，并由独立角色执行迁移，"审计只能 INSERT"才真正生效。
 
 ## 9. 变更记录

@@ -45,7 +45,7 @@ public class AuthService {
      */
     public Authed authenticate(String username, String password) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT id, username, pw_hash, role, failed_count, locked_until, disabled_at
+                SELECT id, username, pw_hash, role, failed_count, locked_until, disabled_at, must_change_pw
                 FROM ragkb.app_user WHERE username = ?""", username);
         if (rows.isEmpty()) {
             // 对不存在的账号也做一次哈希校验，避免响应时间差泄露账号是否存在
@@ -72,7 +72,8 @@ public class AuthService {
             return null;
         }
         jdbc.update("UPDATE ragkb.app_user SET failed_count = 0, locked_until = NULL WHERE id = ?", r.get("id"));
-        return new Authed((Long) r.get("id"), (String) r.get("username"), (String) r.get("role"));
+        return new Authed((Long) r.get("id"), (String) r.get("username"), (String) r.get("role"),
+                Boolean.TRUE.equals(r.get("must_change_pw")));
     }
 
     /**
@@ -85,6 +86,39 @@ public class AuthService {
                 username) > 0;
     }
 
+    /** 改密结果；控制器据此返回不同状态码。 */
+    public enum PasswordChange { OK, BAD_CURRENT, WEAK, DISABLED }
+
+    /**
+     * 修改自己的口令；成功后清除首次改密标记。
+     *
+     * 规则：当前口令必须匹配；新口令至少 10 位且不能与当前口令相同。
+     *
+     * @return 结果枚举，调用方不区分"账号不存在"与"口令错误"
+     */
+    public PasswordChange changePassword(long userId, String current, String next) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT pw_hash, disabled_at FROM ragkb.app_user WHERE id = ?", userId);
+        if (rows.isEmpty()) {
+            return PasswordChange.BAD_CURRENT;
+        }
+        Map<String, Object> r = rows.get(0);
+        if (r.get("disabled_at") != null) {
+            return PasswordChange.DISABLED;
+        }
+        if (current == null || !encoder.matches(current, (String) r.get("pw_hash"))) {
+            return PasswordChange.BAD_CURRENT;
+        }
+        if (next == null || next.length() < 10 || next.equals(current)) {
+            return PasswordChange.WEAK;
+        }
+        jdbc.update("""
+                UPDATE ragkb.app_user
+                SET pw_hash = ?, must_change_pw = FALSE, failed_count = 0, locked_until = NULL
+                WHERE id = ?""", encoder.encode(next), userId);
+        return PasswordChange.OK;
+    }
+
     /** 登录成功后的用户快照；不含口令与计数。 */
-    public record Authed(long id, String username, String role) {}
+    public record Authed(long id, String username, String role, boolean mustChangePassword) {}
 }

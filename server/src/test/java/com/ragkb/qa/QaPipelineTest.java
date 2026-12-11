@@ -308,6 +308,11 @@ class QaPipelineTest {
         assertThat(firstToken).isGreaterThanOrEqualTo(0);
         assertThat(sink.at.get(firstToken)).isLessThan(1000L);
         assertThat(sink.names.indexOf("done")).isGreaterThan(firstToken);
+        // done 必须带三段耗时，且首字时间是"从开始到第一个 token"，不是整段耗时
+        String done = sink.first("done");
+        assertThat(done).contains("timings").contains("retrievalMs").contains("rerankMs")
+                .contains("firstTokenMs").contains("totalMs");
+        assertThat(done).doesNotContain("\"firstTokenMs\":-1");
     }
 
     /** 用例 8：审计覆盖 query / refused / correction / feedback。 */
