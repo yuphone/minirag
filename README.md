@@ -30,6 +30,8 @@
 
 团队资料散落在聊天记录、共享盘与个人电脑里，同一个问题反复回答且口径不一；对外答复无法自证"依据哪份材料"。本项目把资料统一入库，用自然语言提问，得到**带可点击引用**的成文回答；没有依据时明确拒答，不编造。
 
+ [开发理念介绍](./Project-Introduction.md)
+
 ### 1.2 已实现能力
 
 | 能力 | 说明 |
@@ -124,6 +126,10 @@
 ## 4. 前后端快速启动
 
 > 本项目是**服务端渲染 + 原生 JS** 的一体化应用：Thymeleaf 模板与静态资源随 jar 一起打包，不需要单独启动前端工程、不需要 Node。
+
+> **数据库详细说明**：库表结构、字段含义、SQL 迁移文件（V1–V8）的作用与关系，见 [SQL_description.md](./SQL_description.md)。
+
+
 
 ### 4.1 起数据库
 
@@ -752,6 +758,7 @@ CI（`.github/workflows/ci.yml`）三件事：`openspec validate` → HTTP 冒�
 | 试点边界与周报口径 | `docs/pilot/plan.md` |
 | 值班与安全事件升级 | `docs/oncall.md` |
 | 规格与变更流程 | `openspec/project.md` |
+| 数据库环境、表结构与字段说明 | [SQL_description.md](./SQL_description.md) |
 
 ### 13.5 开发约定
 
