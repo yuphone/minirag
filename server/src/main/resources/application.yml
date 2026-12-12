@@ -48,6 +48,8 @@ ragkb:
     base: ${BAILIAN_BASE_URL:}
     key: ${BAILIAN_API_KEY:}
     llm-model: ${LLM_MODEL_ID:qwen-plus}
+    # 生成模型首字超时：qwen4-max 带思考时偶发超过 8s，默认放宽到 15s，可按网络调整
+    first-byte-timeout: ${LLM_FIRST_BYTE_TIMEOUT:15s}
     embedding-model: ${EMBEDDING_MODEL_ID:text-embedding-v4}
     rerank-model: ${RERANK_MODEL_ID:gte-rerank-v2}
   cookie:

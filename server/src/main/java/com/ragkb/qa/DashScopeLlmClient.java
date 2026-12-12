@@ -37,7 +37,7 @@ public class DashScopeLlmClient implements LlmClient {
     private final String model;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final ObjectMapper om = new ObjectMapper();
-    /** 连接 2s；首字 8s（等响应头）；总时长 60s（长答案不能被 10s 截断）。 */
+    /** 连接 2s；首字默认 8s（测试基准值）；生产由 ragkb.bailian.first-byte-timeout 默认 15s 覆盖。 */
     static final Duration FIRST_BYTE_TIMEOUT = Duration.ofSeconds(8);
     static final Duration TOTAL_TIMEOUT = Duration.ofSeconds(60);
     /** 最多尝试两次（首次 + 一次重试）；已下发 token 后不再重试，避免重复文本。 */
@@ -58,8 +58,23 @@ public class DashScopeLlmClient implements LlmClient {
     @org.springframework.beans.factory.annotation.Autowired
     public DashScopeLlmClient(@Value("${ragkb.bailian.base:}") String base,
                               @Value("${ragkb.bailian.key:}") String key,
-                              @Value("${ragkb.bailian.llm-model:qwen-plus}") String model) {
-        this(base, key, model, FIRST_BYTE_TIMEOUT, TOTAL_TIMEOUT, BREAKER_OPEN, BREAKER_THRESHOLD);
+                              @Value("${ragkb.bailian.llm-model:qwen-plus}") String model,
+                              @Value("${ragkb.bailian.first-byte-timeout:15s}") String firstByteTimeout) {
+        this(base, key, model, parseDuration(firstByteTimeout, Duration.ofSeconds(15)),
+                TOTAL_TIMEOUT, BREAKER_OPEN, BREAKER_THRESHOLD);
+    }
+
+    /** 把配置里的时长字符串（如 15s）解析为 Duration；非法值回退到默认值，避免启动失败。 */
+    private static Duration parseDuration(String value, Duration fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Duration.parse(value.toUpperCase(java.util.Locale.ROOT).startsWith("PT")
+                    ? value.toUpperCase(java.util.Locale.ROOT) : "PT" + value.toUpperCase(java.util.Locale.ROOT));
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     /** 测试用构造：只缩短等待时间，语义与生产构造完全一致。 */

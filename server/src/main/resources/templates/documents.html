@@ -14,6 +14,8 @@
     <a href="/console">对话</a>
     <a href="/documents" class="active">资料</a>
     <a href="/admin/docs" th:if="${isAdmin}">发布 / 授权</a>
+    <!-- 账户操作：任何已登录角色均可主动修改口令；首次登录会被强制引导至此页 -->
+    <a href="/password">修改口令</a>
   </nav>
   <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
   <button id="logout" type="button" class="ghost">退出</button>

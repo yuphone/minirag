@@ -42,10 +42,24 @@ public class PageController {
         return "redirect:/console";
     }
 
-    /** 改密页：必须已登录；未登录回登录页。 */
+    /**
+     * 改密页：必须已登录；未登录回登录页。
+     *
+     * <p>把会话的 mustChangePassword 传入模板，用于区分「首次登录强制改密」与「用户主动改密」：
+     * 强制改密时不显示返回工作台入口，避免用户绕过改密；主动改密时显示返回链接形成闭环。</p>
+     *
+     * @param req   当前请求，用于解析 SID 会话
+     * @param model 模板模型，写入 mustChangePassword 控制返回入口显隐
+     * @return 改密页视图名；未登录时重定向到登录页
+     */
     @GetMapping("/password")
-    public String password(HttpServletRequest req) {
-        return current(req) == null ? "redirect:/login" : "password";
+    public String password(HttpServletRequest req, Model model) {
+        SessionService.Current cur = current(req);
+        if (cur == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("mustChangePassword", cur.mustChangePassword());
+        return "password";
     }
 
     /**

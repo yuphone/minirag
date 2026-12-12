@@ -14,6 +14,8 @@
     <a href="/console">对话</a>
     <a href="/documents">资料</a>
     <a href="/admin/docs" class="active">发布 / 授权</a>
+    <!-- 账户操作：任何已登录角色均可主动修改口令；首次登录会被强制引导至此页 -->
+    <a href="/password">修改口令</a>
   </nav>
   <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
   <button id="logout" type="button" class="ghost">退出</button>
@@ -23,8 +25,35 @@
   <section class="card">
     <h2>发布 / 授权</h2>
     <form id="publish-form" class="stack">
-      <input id="publish-doc" type="text" placeholder="资料 docId" required>
-      <input id="acl-users" type="text" placeholder="授权用户名，逗号分隔">
+      <!-- 资料选择器：单选，候选来自当前账号可见资料；按标题或 docId 模糊搜索。
+           选中值写入隐藏 input#publish-doc，保持后端接口与提交逻辑不变。 -->
+      <div class="picker" id="doc-picker">
+        <label for="doc-search">资料（按标题或 docId 搜索）</label>
+        <div class="picker-control">
+          <span class="picker-chips" id="doc-selected"></span>
+          <input id="doc-search" type="text" autocomplete="off" placeholder="输入关键字搜索资料">
+        </div>
+        <input id="publish-doc" type="hidden">
+        <ul class="picker-menu" id="doc-menu" hidden></ul>
+      </div>
+      <!-- 用户选择器：多选，候选来自账号列表（仅启用账号）；按用户名或角色搜索。
+           选中值以逗号分隔写入隐藏 input#acl-users，复用既有授权/取消授权接口。 -->
+      <div class="picker" id="user-picker">
+        <label for="user-search">授权用户名（可多选）</label>
+        <div class="picker-control">
+          <span class="picker-chips" id="user-selected"></span>
+          <input id="user-search" type="text" autocomplete="off" placeholder="输入用户名搜索，可多选">
+        </div>
+        <input id="acl-users" type="hidden">
+        <ul class="picker-menu" id="user-menu" hidden></ul>
+      </div>
+      <!-- 可见范围：internal 仅内部角色可见；external 允许客户在"已发布+已授权"时可见。
+           给客户授权会自动升为 external；管理员可显式切回 internal 做纯内部隔离。 -->
+      <div class="row visibility-row">
+        <span class="hint">当前可见范围：</span>
+        <span id="visibility-current" class="vis-badge">未选择资料</span>
+        <button type="submit" data-action="visibility" id="visibility-btn" class="ghost" disabled>设为外发</button>
+      </div>
       <div class="row">
         <button type="submit" data-action="publish">发布</button>
         <button type="submit" data-action="unpublish" class="ghost">下线</button>
@@ -37,7 +66,7 @@
       <p id="publish-msg" class="hint" role="status"></p>
       <ul id="acl-items" class="list"></ul>
     </form>
-    <p class="hint">docId 可在“资料”页查看；客户仍需 external + 已发布 + ACL 三者同时满足。</p>
+    <p class="hint">上述列表自动加载当前可见资料与启用账号，无需手填 docId。可见范围规则：外发资料内部人员照常可见；纯内部资料客户不可见。客户要看到资料，需同时满足 external + 已发布 + 已授权。</p>
   </section>
 </main>
 </body>

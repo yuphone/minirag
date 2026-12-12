@@ -39,6 +39,9 @@ public class DocController {
     /** 发布请求体：true 发布，false 下线。 */
     public record PublishRequest(boolean published) {}
 
+    /** 可见性切换请求体：只允许 internal（仅内部）或 external（可外发）。 */
+    public record VisibilityRequest(String visibility) {}
+
     /** 授权请求体：用户名列表；空串与重复项会被忽略。 */
     public record AclRequest(List<String> usernames) {}
 
@@ -70,6 +73,37 @@ public class DocController {
         long ms = (System.nanoTime() - t0) / 1_000_000;
         audit.append(actor, action, docId, n > 0 ? "ok" : "not-found");
         return ResponseEntity.ok(Map.of("docId", docId, "published", body.published(), "elapsedMs", ms));
+    }
+
+    /**
+     * 切换可见范围：仅 admin；internal 仅内部可见，external 允许客户在满足发布与 ACL 时可见。
+     *
+     * @param docId 资料 id
+     * @param body  目标可见范围，必须为 internal 或 external
+     * @return 200 切换结果；400 取值非法；403 非管理员；404 资料不存在
+     */
+    @PostMapping("/documents/{docId}/visibility")
+    public ResponseEntity<Object> visibility(@PathVariable String docId,
+                                             @RequestBody VisibilityRequest body, HttpServletRequest req) {
+        String role = (String) req.getAttribute("role");
+        String actor = (String) req.getAttribute("username");
+        if (!"admin".equals(role)) {
+            audit.append(actor, "visibility", docId, "denied-role");
+            return ResponseEntity.status(403).body(Map.of("code", "forbidden", "message", "无可见性设置权限"));
+        }
+        String target = body == null ? null : body.visibility();
+        if (!"internal".equals(target) && !"external".equals(target)) {
+            audit.append(actor, "visibility", docId, "bad-request");
+            return ResponseEntity.badRequest()
+                    .body(Map.of("code", "bad_request", "message", "可见范围只能为 internal 或 external"));
+        }
+        if (!docs.exists(docId)) {
+            audit.append(actor, "visibility", docId, "not-found");
+            return ResponseEntity.status(404).body(Map.of("code", "not_found"));
+        }
+        docs.setVisibility(docId, target);
+        audit.append(actor, "visibility", docId, "ok " + target);
+        return ResponseEntity.ok(Map.of("docId", docId, "visibility", target));
     }
 
     /**
@@ -155,6 +189,8 @@ public class DocController {
         payload.put(grant ? "granted" : "revoked", change.changed());
         payload.put(grant ? "already" : "not_granted", change.skipped());
         payload.put("unknown", change.unknown());
+        // 回显当前可见范围：给客户授权时服务端可能已自动提升为 external，前端据此刷新按钮与提示
+        payload.put("visibility", docs.visibility(docId));
         return ResponseEntity.ok(payload);
     }
 

@@ -45,9 +45,16 @@ public class QaService {
     private static final int MAX_TOKENS = 1024;
     /** 思考模式的输出预算：推理也占 max_tokens，1024 会被思考吃光导致没有正式回答。 */
     private static final int MAX_TOKENS_THINKING = 3072;
-    private static final String SYSTEM = "你只依据给定资料回答；每个结论后用 [doc#seq] 标注来源；资料不足时明确说明缺少什么，不要编造。"
+    private static final String SYSTEM = "你只依据给定资料回答；每个结论后用资料块方括号内的真实片段 id（形如 [真实docId#序号]）标注来源，"
+            + "禁止照抄示例中的 doc 字样或自造 id；不要编造。"
             + "用纯文本回答：不要使用 Markdown 语法（**、#、- 列表符等），因为工作台只按纯文本展示。"
-            + "如果资料不足以回答问题，只输出 [[NO_ANSWER]]，不要输出任何其他内容。";
+            + "回答分两种情况："
+            + "（1）资料中有部分相关信息（例如制度的目标、归口部门、职责分工、办理原则），但没有用户要的具体数值或细则时，"
+            + "只输出资料原文能确认的信息并逐条标注来源，再说明用户问的具体细则资料中未提供；"
+            + "严禁自行举例、推断或编造任何数字、比例、金额、档位、条件（如折扣幅度、台数门槛、奖励金额），"
+            + "哪怕这些数字看起来像行业常识也不能写；"
+            + "不要因为缺细则就把已知信息全部丢掉；"
+            + "（2）资料与问题完全无关、找不到任何可引用的内容时，只输出 [[NO_ANSWER]]，不要输出任何其他内容。";
     /** 结构化拒答标记；服务端检测到即按拒答处理。 */
     private static final String NO_ANSWER_MARKER = "[[NO_ANSWER]]";
     /** 兜底拒答措辞（模型未按约定输出标记时）。 */
@@ -503,10 +510,12 @@ public class QaService {
      */
     private boolean looksLikeRefusal(String answer, List<String> cites) {
         String head = answer.length() > 120 ? answer.substring(0, 120) : answer;
-        if (REFUSAL_HINTS.stream().anyMatch(head::contains)) {
-            return true;
+        // 有引用说明列出了资料中的已知信息，即使措辞里提到"缺少"，也属于部分回答而非整体拒答
+        if (!cites.isEmpty()) {
+            return false;
         }
-        return cites.isEmpty() && REFUSAL_HINTS.stream().anyMatch(answer::contains);
+        return REFUSAL_HINTS.stream().anyMatch(head::contains)
+                || REFUSAL_HINTS.stream().anyMatch(answer::contains);
     }
 
     /** 写 qa_log；citationCheck 记录 passed/retried/refused，供统计 correction 率。 */

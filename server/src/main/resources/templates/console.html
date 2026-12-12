@@ -14,8 +14,11 @@
     <a href="/console" class="active">对话</a>
     <a href="/documents">资料</a>
     <a href="/admin/docs" th:if="${isAdmin}">发布 / 授权</a>
+    <!-- 账户操作：任何已登录角色均可主动修改口令；首次登录会被强制引导至此页 -->
+    <a href="/password">修改口令</a>
   </nav>
-  <span class="who">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
+  <!-- data-username 供前端渲染用户头像首字母，避免从文案中截取用户名 -->
+  <span class="who" th:attr="data-username=${username}">当前：<span th:text="${username}">-</span>（<span th:text="${role}">-</span>）</span>
   <button id="logout" type="button" class="ghost">退出</button>
 </header>
 
@@ -26,6 +29,8 @@
         <div class="empty-mark" aria-hidden="true">R</div>
         <h3>开始新的对话</h3>
         <p>输入问题开始对话；每轮独立检索当前资料。</p>
+        <!-- 空状态快捷入口：引导首次登录用户前往资料页查看/上传资料，避免只能看到输入框 -->
+        <p class="empty-link"><a href="/documents">查看资料库 →</a></p>
       </div>
     </div>
     <form id="ask-form" class="chat-input">

@@ -610,6 +610,57 @@ class QaPipelineTest {
                 .contains("acl.grant", "acl.revoke");
     }
 
+    /**
+     * 给客户角色授权时自动把内部资料提升为 external，客户在"已发布 + ACL"后可见；
+     * 管理员显式切回 internal 后，客户即使仍有 ACL 也看不到。
+     */
+    @Test
+    void grantingCustomerAutoPromotesVisibilityAndAdminCanRevert() throws Exception {
+        seedDoc("auto-ext-doc", "internal", true, "internal_admin");
+        assertThat(visibleDocs("customer")).doesNotContain("auto-ext-doc");
+        Cookie[] admin = loginAs("internal_admin");
+        String granted = mvc.perform(post("/api/v1/documents/auto-ext-doc/acl/grant")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"customer\"]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(granted).contains("\"visibility\":\"external\"");
+        assertThat(jdbc.queryForObject("SELECT visibility FROM ragkb.doc WHERE doc_id='auto-ext-doc'",
+                String.class)).isEqualTo("external");
+        assertThat(visibleDocs("customer")).contains("auto-ext-doc");
+
+        mvc.perform(post("/api/v1/documents/auto-ext-doc/visibility")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"visibility\":\"internal\"}"))
+                .andExpect(status().isOk());
+        assertThat(visibleDocs("customer")).doesNotContain("auto-ext-doc");
+        // 内部角色有 ACL，不受 visibility 影响；补授权后应仍可见（外发/内部都不影响内部角色）
+        mvc.perform(post("/api/v1/documents/auto-ext-doc/acl/grant")
+                        .cookie(admin).header("X-XSRF-TOKEN", admin[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usernames\":[\"internal_user\"]}"))
+                .andExpect(status().isOk());
+        assertThat(visibleDocs("internal_user")).contains("auto-ext-doc");
+        assertThat(jdbc.queryForList("SELECT action FROM ragkb.audit_log", String.class))
+                .contains("visibility");
+    }
+
+    /** 非管理员不能切换可见范围；返回 403 且留 denied-role 审计。 */
+    @Test
+    void nonAdminCannotChangeVisibility() throws Exception {
+        seedDoc("ext-doc", "external", true, "internal_user");
+        Cookie[] internal = loginAs("internal_user");
+        mvc.perform(post("/api/v1/documents/ext-doc/visibility")
+                        .cookie(internal).header("X-XSRF-TOKEN", internal[1].getValue())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"visibility\":\"internal\"}"))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM ragkb.audit_log WHERE action='visibility' AND result='denied-role'",
+                Integer.class)).isEqualTo(1);
+    }
+
     /** 非管理员不能授权；返回 403 且留 denied-role 审计。 */
     @Test
     void nonAdminCannotGrantDocumentAcl() throws Exception {
