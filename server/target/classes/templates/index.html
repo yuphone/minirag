@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG 知识库 · 骨架</title>
+  <link rel="stylesheet" th:href="@{/app.css}">
+</head>
+<body>
+<main class="card">
+  <h1>RAG 知识库</h1>
+  <p class="tag">阶段：<span th:text="${stage}">bootstrap</span> · 版本 <span th:text="${version}">0.1.0</span></p>
+
+  <p class="warn">这是生产骨架的占位页，<strong>尚未接入任何业务功能</strong>。</p>
+
+  <ul class="todo">
+    <li>登录与权限 —— 见 change <code>auth-foundation</code></li>
+    <li>上传与入库 —— 见 change <code>ingestion</code></li>
+    <li>检索与问答 —— 见 change <code>retrieval-answering</code></li>
+    <li>内部工作台 —— 见 change <code>web-console-internal</code></li>
+    <li>客户门户 —— 见 change <code>customer-portal</code>（对外发布门未过前保持关闭）</li>
+  </ul>
+
+  <p class="meta">接口契约：<code>api/openapi.yaml</code> · 探针：<a th:href="@{/healthz}">/healthz</a></p>
+</main>
+</body>
+</html>

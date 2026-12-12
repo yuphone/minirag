@@ -1,0 +1,104 @@
+# 生产骨架配置：所有敏感值来自环境变量，仓库内不存密钥。
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: ragkb-server
+  datasource:
+    # 本机默认值与 docs/dev-environment.md 保持一致；生产由 systemd EnvironmentFile 注入
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/ragkb}
+    username: ${DB_USER:ragkb}
+    password: ${DB_PASSWORD:ragkb}
+    hikari:
+      # 2C2G 上连接池不宜大；生产按实际并发调整，并在 ADR 记录
+      maximum-pool-size: ${DB_POOL_MAX:5}
+  flyway:
+    # 无库环境下启动会失败：本机只想跑 web 时用 SPRING_FLYWAY_ENABLED=false 关闭
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    # 历史表与业务对象统一放 ragkb：public 里可能残留 Spike 表，
+    # 若历史表留在 public 会因"schema 非空但无历史表"直接启动失败
+    schemas: ragkb
+    default-schema: ragkb
+    create-schemas: true
+  web:
+    resources:
+      # jar 内静态资源的 Last-Modified 固定为 1980，浏览器会拿旧 js/css 不刷新；
+      # 内部工作台体积很小，直接不缓存，避免"代码已修但页面还是旧逻辑"
+      cache:
+        cachecontrol:
+          no-store: true
+
+logging:
+  level:
+    root: INFO
+
+# 业务配置：与 requirements / ADR 对齐；密钥仍只从环境变量注入
+ragkb:
+  upload:
+    # requirements 口径：单文件 2MB；流式落盘，不整读内存
+    max-bytes: 2097152
+  storage:
+    dir: ${RAGKB_STORAGE_DIR:./data/uploads}
+  bailian:
+    # 从既有 .env 的键名映射；缺省为空时相关接口直接 503，不会静默降级
+    base: ${BAILIAN_BASE_URL:}
+    key: ${BAILIAN_API_KEY:}
+    llm-model: ${LLM_MODEL_ID:qwen-plus}
+    # 生成模型首字超时：qwen4-max 带思考时偶发超过 8s，默认放宽到 15s，可按网络调整
+    first-byte-timeout: ${LLM_FIRST_BYTE_TIMEOUT:15s}
+    embedding-model: ${EMBEDDING_MODEL_ID:text-embedding-v4}
+    rerank-model: ${RERANK_MODEL_ID:gte-rerank-v2}
+  cookie:
+    # 生产必须为 true（HTTPS 下才下发 Secure）；本地 http 调试默认 false
+    secure: ${COOKIE_SECURE:false}
+  login:
+    max-failures: 5
+    lock-for: PT15M
+    rate-limit:
+      # 同一 IP 5 分钟内最多 20 次登录尝试；多实例部署需网关或 Redis 才能全局一致
+      max: ${LOGIN_RATE_MAX:20}
+      window: PT5M
+  session:
+    idle: PT30M
+    absolute: PT12H
+    # 过期行清理：默认 10 分钟一次；测试关闭避免干扰断言
+    cleanup-enabled: ${SESSION_CLEANUP_ENABLED:true}
+    cleanup-ms: 600000
+  audit:
+    # 需求 3.4：操作审计与反馈留痕保留 ≥ 12 个月；小于 365 会被代码抬回 365 并告警
+    retention-days: ${AUDIT_RETENTION_DAYS:365}
+    purge-enabled: ${AUDIT_PURGE_ENABLED:true}
+    purge-cron: "0 30 3 * * *"
+  smoke-guard:
+    # 生产启动自检：命中冒烟账号或已知默认口令即拒绝启动；测试 profile 关闭
+    enabled: ${SMOKE_GUARD_ENABLED:true}
+    usernames: admin_smoke,internal_smoke,customer_smoke
+  bootstrap:
+    # 库中没有任何 admin 时创建首个管理员，首次登录强制改密
+    enabled: ${RAGKB_BOOTSTRAP_ENABLED:true}
+    # 生产必须 false：未设置口令时拒绝启动，不自动生成、不打印
+    allow-random: ${RAGKB_BOOTSTRAP_ALLOW_RANDOM:true}
+    username: ${RAGKB_INITIAL_ADMIN_USERNAME:ops_admin}
+    password: ${RAGKB_INITIAL_ADMIN_PASSWORD:}
+  worker:
+    scheduled: true
+    delay-ms: 2000
+    # processing 超过该时长视为崩溃遗留，重置回 pending
+    stale-minutes: 10
+    # 单篇最多尝试次数，超过进 failed（死信），不再自动重试
+    max-attempts: 3
+  eval:
+    # 仅评测环境开启：done 事件附带候选/重排文档 id，用于 recall 与 MRR
+    expose-candidates: ${EVAL_EXPOSE_CANDIDATES:false}
+  qa:
+    # 检索门：只对极低分早退，灰区交给 [[NO_ANSWER]] 与后置校验。
+    # 0.177 是 2026-12-11 50 题合成集的实验值（no_answer 0.176 vs 可答 0.179，间隔仅 0.003，
+    # 属噪声），不得作为代码默认或对外口径；换语料/模型/重排必须用独立 holdout 重标。
+    min-rerank-score: ${QA_MIN_RERANK_SCORE:0.10}
+  cleanup:
+    # 孤儿文件（库里没有对应 doc）保留时长，之后清理
+    retention-hours: 24

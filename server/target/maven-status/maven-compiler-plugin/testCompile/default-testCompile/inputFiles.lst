@@ -1,0 +1,9 @@
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/api/HealthControllerTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/auth/AuthFoundationTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/auth/AuthHardeningTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/ingest/IngestionTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/qa/ChatModelBreakerTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/qa/FakeChatModel.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/qa/HttpSmokeTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/qa/QaPipelineTest.java
+/Users/xuyupeng/Software/codebuddyRGA/server/src/test/java/com/ragkb/web/PageAccessTest.java

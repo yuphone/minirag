@@ -1,0 +1,17 @@
+com/ragkb/qa/QaPipelineTest$RecordingSink.class
+com/ragkb/qa/ChatModelBreakerTest.class
+com/ragkb/auth/AuthHardeningTest.class
+com/ragkb/ingest/IngestionTest$FakeEmbedding.class
+com/ragkb/api/HealthControllerTest.class
+com/ragkb/qa/QaPipelineTest$Fakes$1.class
+com/ragkb/qa/HttpSmokeTest.class
+com/ragkb/auth/AuthFoundationTest.class
+com/ragkb/web/PageAccessTest.class
+com/ragkb/ingest/IngestionTest.class
+com/ragkb/qa/QaPipelineTest$Fakes.class
+com/ragkb/qa/QaPipelineTest.class
+com/ragkb/qa/HttpSmokeTest$Sse.class
+com/ragkb/qa/HttpSmokeTest$Fakes.class
+com/ragkb/qa/FakeChatModel$Mode.class
+com/ragkb/qa/FakeChatModel.class
+com/ragkb/qa/FakeChatModel$1.class

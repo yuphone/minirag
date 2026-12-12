@@ -1,0 +1,4 @@
+# recall report (seeded)
+A 问题 -> hit
+B 问题 -> hit
+C 问题 -> hit
