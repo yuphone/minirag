@@ -779,3 +779,4 @@ CI（`.github/workflows/ci.yml`）三件事：`openspec validate` → HTTP 冒�
 
 仓库地址：<https://github.com/yuphone/minirag>
 
+前往[项目总结和开源说明](./项目总结与开源说明.md)。
