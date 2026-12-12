@@ -5,3 +5,9 @@ target/
 data/
 eval/.admin-cred
 __pycache__/
+
+# 操作系统与编辑器产物
+.DS_Store
+*.log
+.idea/
+.vscode/

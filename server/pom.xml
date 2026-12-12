@@ -14,6 +14,14 @@
   <version>0.1.0-SNAPSHOT</version>
   <name>ragkb-server</name>
   <description>生产骨架：配置、Flyway、存活探针；不含业务逻辑</description>
+  <licenses>
+    <!-- 开源协议：与仓库根目录 LICENSE 保持一致 -->
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/licenses/MIT</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
   <properties>
     <java.version>18</java.version>
     <maven.compiler.release>18</maven.compiler.release>

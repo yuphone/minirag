@@ -1,5 +1,7 @@
 # RAG 团队知识库（ragkb）
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
 面向团队内部与已签约客户的"带引用"知识问答系统：资料上传入库 → 语义检索 + 重排 → 流式生成回答 → 引用校验与拒答护栏 → 反馈与审计留痕。
 
 当前阶段：**内部试点**。对外发布（B9）仍关闭，`customer-portal` 未建；2C2G / 20 并发 / 5,000 份规模**未验证**，仓库内一切性能与效果数字仅代表"单用户本机 + 合成语料"口径，不得对外宣称。
@@ -766,3 +768,14 @@ CI（`.github/workflows/ci.yml`）三件事：`openspec validate` → HTTP 冒�
 - 不得把未验证指标写成事实（2C2G、20 并发、5,000 份、合成集指标）；
 - 敏感值只进 `.env` / systemd `EnvironmentFile`，仓库不存密钥；
 - Spike 代码留在 `spikes/`，不合并 `main`。
+
+---
+
+## 14. 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源，Copyright (c) 2026 yuphone。
+
+允许自由使用、修改、分发与商业使用，只需保留版权声明与许可声明；软件按"现状"提供，不附带任何明示或暗示的担保。
+
+仓库地址：<https://github.com/yuphone/minirag>
+
